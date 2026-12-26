@@ -1,6 +1,11 @@
 // Isolated-world content script: talks to Scaler's API (same origin, your session) and hands
 // accepted solutions to the service worker. Code is always re-read from the server, never from page messages.
 (() => {
+  // The service worker re-injects this file after an update; skip if a live copy already runs here.
+  if (globalThis.__scalerHubAlive?.()) return;
+  const alive = () => Boolean(globalThis.chrome?.runtime?.id) && globalThis.__scalerHubAlive === alive;
+  globalThis.__scalerHubAlive = alive;
+
   const CODE_JUDGES = new Set(['code', 'code_no_template', 'sql']);
   const PENDING = new Set(['not_running', 'running', 'queued', 'in_queue', 'pending', 'processing', 'judging', 'evaluating']);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -83,12 +88,11 @@
     };
   }
 
-  // After the extension is reloaded or updated, this old copy can no longer reach chrome.* APIs.
-  const alive = () => Boolean(globalThis.chrome?.runtime?.id);
-  const STALE = 'ScalerHub was updated. Reload this page (F5) to continue.';
+  // An outdated copy stops silently; the re-injected copy takes over.
+  class Stale extends Error {}
 
   function send(msg) {
-    if (!alive()) return Promise.reject(new Error(STALE));
+    if (!alive()) return Promise.reject(new Stale('stale'));
     return chrome.runtime.sendMessage(msg);
   }
 
@@ -104,18 +108,18 @@
     setTimeout(() => el.remove(), 5000);
   }
 
-  // Live sync after a Submit click.
+  // Live sync after a Submit: from the page hook (has the submission id) or from the button click.
   const watching = new Set();
-  async function onSubmit({ testId, problemId, submissionId, evaluationId, at }) {
-    const key = `${testId}-${problemId}-${submissionId}`;
+  async function watchSubmission({ testId, problemId, submissionId = null, evaluationId = null, at }) {
+    const key = `${testId}-${problemId}`;
     if (watching.has(key)) return;
     watching.add(key);
     try {
-      for (let i = 0; i < 48; i++) {
+      for (let i = 0; i < 48 && alive(); i++) {
         await sleep(2500);
         const subs = await submissions(testId, problemId);
         const sub = subs.find(s => s.id === submissionId || s.id === evaluationId)
-          || (subs[0] && Date.parse(subs[0].created_at) >= at - 120000 ? subs[0] : null);
+          || (subs[0] && Date.parse(subs[0].created_at) >= at - 30000 ? subs[0] : null);
         if (!sub || PENDING.has(sub.status)) continue;
         if (sub.status !== 'correct_answer') return;
         const classId = await resolveClass(testId, problemId);
@@ -126,30 +130,43 @@
         return;
       }
     } catch (e) {
-      toast(`ScalerHub: ${e.message}`, false);
+      if (!(e instanceof Stale)) toast(`ScalerHub: ${e.message}`, false);
     } finally {
       watching.delete(key);
     }
   }
 
   window.addEventListener('message', e => {
-    if (e.source !== window || e.origin !== location.origin) return;
+    if (e.source !== window || e.origin !== location.origin || !alive()) return;
     const d = e.data;
     if (d?.source !== 'scalerhub' || d.type !== 'submit') return;
     if (!Number.isInteger(d.testId) || !Number.isInteger(d.problemId)) return;
-    if (!alive()) return toast(STALE, false);
-    onSubmit(d);
+    watchSubmission(d);
   });
+
+  async function currentProblem() {
+    const m = /\/class\/(\d+)\/(assignment|homework)\/problems\/(\d+)/.exec(location.pathname);
+    if (!m) return null;
+    const classId = Number(m[1]);
+    const meta = await classMeta(classId);
+    const testId = (m[2] === 'homework' ? meta.homework : meta.assignment)?.test_id;
+    return testId ? { classId, testId, problemId: Number(m[3]) } : null;
+  }
+
+  // Works even when the page hook was not there at page load (e.g. right after an update).
+  document.addEventListener('click', e => {
+    if (!alive()) return;
+    const button = e.target instanceof Element ? e.target.closest('button') : null;
+    if (button?.textContent.trim() !== 'Submit') return;
+    const at = Date.now();
+    currentProblem().then(p => p && watchSubmission({ ...p, at })).catch(() => {});
+  }, true);
 
   // "Sync this problem" from the popup.
   async function syncCurrent() {
-    const m = /\/class\/(\d+)\/(assignment|homework)\/problems\/(\d+)/.exec(location.pathname);
-    if (!m) throw new Error('Open a Scaler problem page first.');
-    const classId = Number(m[1]);
-    const problemId = Number(m[3]);
-    const meta = await classMeta(classId);
-    const testId = (m[2] === 'homework' ? meta.homework : meta.assignment)?.test_id;
-    if (!testId) throw new Error('Test id not found for this class.');
+    const p = await currentProblem();
+    if (!p) throw new Error('Open a Scaler problem page first.');
+    const { classId, testId, problemId } = p;
     const sub = (await submissions(testId, problemId)).find(s => s.status === 'correct_answer');
     if (!sub) throw new Error('No accepted submission for this problem yet.');
     const item = await buildItem({ classId, testId, problemId, sub });
@@ -158,7 +175,9 @@
     return { queued: r.queued, title: item.title };
   }
 
-  // Backfill: every solved coding problem in your course.
+  // Backfill: every solved coding problem in your course. Progress is saved so another
+  // (re-injected or reloaded) copy can resume it; already synced or queued problems are skipped.
+  const STALE_AFTER = 20000;
   let backfilling = false;
   async function backfill() {
     if (backfilling) return;
@@ -174,7 +193,7 @@
       await report();
       let batch = [];
       for (const p of todo) {
-        if (!alive()) throw new Error(STALE);
+        if (!alive()) throw new Stale('stale');
         try {
           const meta = await classMeta(p.sbat_id);
           const testId = (p.type === 'homework_assignment' ? meta.homework : meta.assignment)?.test_id;
@@ -191,6 +210,7 @@
             }
           }
         } catch (e) {
+          if (e instanceof Stale) throw e;
           state.failed++;
           state.lastError = `${p.name}: ${e.message}`;
         }
@@ -200,7 +220,7 @@
           state.queued += r?.queued || 0;
           batch = [];
         }
-        if (state.done % 5 === 0) await report();
+        await report();
       }
       if (batch.length) {
         const r = await send({ type: 'enqueue', items: batch });
@@ -208,13 +228,20 @@
       }
       state.state = 'done';
     } catch (e) {
+      if (e instanceof Stale) return;
       state.state = 'error';
       state.lastError = e.message;
-      if (!alive()) toast(STALE, false);
     } finally {
       backfilling = false;
       await report();
     }
+  }
+
+  async function resumeBackfill() {
+    await sleep(STALE_AFTER + Math.random() * 5000);
+    if (!alive() || backfilling) return;
+    const { backfill: b } = await chrome.storage.local.get('backfill');
+    if (b?.state === 'running' && Date.now() - (b.at || 0) > STALE_AFTER) backfill();
   }
 
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
@@ -231,4 +258,6 @@
     }
     return false;
   });
+
+  resumeBackfill();
 })();

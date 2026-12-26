@@ -24,24 +24,13 @@ async function render() {
   const b = s.backfill;
   $('backfill').hidden = !b;
   if (b) {
-    const state = b.state === 'running' && Date.now() - (b.at || 0) > 120000 ? 'stopped' : b.state;
+    const state = b.state === 'running' && Date.now() - (b.at || 0) > 30000 ? 'paused (resumes in an open Scaler tab)' : b.state;
     $('backfill').textContent = `Backfill ${state}: ${b.done}/${b.total} checked, ${b.queued} queued, ${b.skipped} skipped, ${b.failed} failed`
       + (b.lastError ? ` (last error: ${b.lastError})` : '');
   }
 }
 
-function tabLoaded(tabId) {
-  return new Promise(resolve => {
-    const done = (id, info) => {
-      if (id !== tabId || info.status !== 'complete') return;
-      chrome.tabs.onUpdated.removeListener(done);
-      resolve();
-    };
-    chrome.tabs.onUpdated.addListener(done);
-  });
-}
-
-// After an extension update the tab has no content script until it is reloaded.
+// Fallback if the tab still has no live content script (e.g. it was opened while the extension reloaded).
 async function toTab(type) {
   const tab = await activeScalerTab();
   if (!tab) throw new Error('Open a Scaler Academy page in this tab first.');
@@ -49,10 +38,8 @@ async function toTab(type) {
     return await chrome.tabs.sendMessage(tab.id, { type });
   } catch (e) {
     if (!/Receiving end does not exist|Could not establish connection/i.test(e.message)) throw e;
-    $('message').textContent = 'Reloading the Scaler tab...';
-    const loaded = tabLoaded(tab.id);
-    await chrome.tabs.reload(tab.id);
-    await loaded;
+    const r = await chrome.runtime.sendMessage({ type: 'inject', tabId: tab.id });
+    if (!r?.ok) throw new Error(r?.error || 'Could not start ScalerHub in this tab.');
     return chrome.tabs.sendMessage(tab.id, { type });
   }
 }

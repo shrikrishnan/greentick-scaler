@@ -135,9 +135,12 @@ async function handle(msg, sender) {
       return { ok: true, queued };
     }
     case 'synced-keys': {
-      const { synced = {} } = await get('synced');
-      return { ok: true, keys: Object.keys(synced) };
+      const { synced = {}, queue = [] } = await get(['synced', 'queue']);
+      return { ok: true, keys: [...Object.keys(synced), ...queue.map(q => q.item.key)] };
     }
+    case 'inject':
+      await injectInto(msg.tabId);
+      return { ok: true };
     case 'status':
       return { ok: true, ...(await status()) };
     case 'flush':
@@ -155,7 +158,21 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 
-chrome.runtime.onInstalled.addListener(() => chrome.alarms.create('flush', { periodInMinutes: 5 }));
+// Open Scaler tabs keep the old (disconnected) content script after an install or update.
+async function injectIntoOpenTabs() {
+  const tabs = await chrome.tabs.query({ url: 'https://www.scaler.com/academy/*' });
+  await Promise.all(tabs.map(tab => injectInto(tab.id).catch(() => {})));
+}
+
+function injectInto(tabId) {
+  return chrome.scripting.executeScript({ target: { tabId }, files: ['src/content.js'] });
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.alarms.create('flush', { periodInMinutes: 5 });
+  injectIntoOpenTabs();
+  flush();
+});
 chrome.runtime.onStartup.addListener(() => chrome.alarms.create('flush', { periodInMinutes: 5 }));
 chrome.alarms.onAlarm.addListener(a => {
   if (a.name === 'flush') flush();
