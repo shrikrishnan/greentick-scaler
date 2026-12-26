@@ -77,7 +77,7 @@ export function problemReadme(item) {
     '',
     '## Problem',
     '',
-    item.statement ? String(item.statement).trim() : '_Statement not available._',
+    item.statement ? String(item.statement).replace(/\r\n?/g, '\n').trim() : '_Statement not available._',
     '',
   ].join('\n');
 }
