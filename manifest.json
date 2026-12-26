@@ -5,7 +5,11 @@
   "description": "Sync your accepted Scaler Academy solutions to a GitHub repository.",
   "homepage_url": "https://github.com/shrikrishnan/scaler-hub",
   "permissions": ["storage", "alarms", "unlimitedStorage"],
-  "host_permissions": ["https://www.scaler.com/*", "https://api.github.com/*", "https://github.com/login/*"],
+  "host_permissions": [
+    "https://www.scaler.com/*",
+    "https://api.github.com/*",
+    "https://github.com/login/*"
+  ],
   "background": { "service_worker": "src/background.js", "type": "module" },
   "content_scripts": [
     {

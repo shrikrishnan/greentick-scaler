@@ -83,7 +83,12 @@
     };
   }
 
+  // After the extension is reloaded or updated, this old copy can no longer reach chrome.* APIs.
+  const alive = () => Boolean(globalThis.chrome?.runtime?.id);
+  const STALE = 'ScalerHub was updated. Reload this page (F5) to continue.';
+
   function send(msg) {
+    if (!alive()) return Promise.reject(new Error(STALE));
     return chrome.runtime.sendMessage(msg);
   }
 
@@ -132,6 +137,7 @@
     const d = e.data;
     if (d?.source !== 'scalerhub' || d.type !== 'submit') return;
     if (!Number.isInteger(d.testId) || !Number.isInteger(d.problemId)) return;
+    if (!alive()) return toast(STALE, false);
     onSubmit(d);
   });
 
@@ -158,7 +164,7 @@
     if (backfilling) return;
     backfilling = true;
     const state = { state: 'running', total: 0, done: 0, queued: 0, skipped: 0, failed: 0, lastError: null };
-    const report = () => chrome.storage.local.set({ backfill: { ...state, at: Date.now() } });
+    const report = () => (alive() ? chrome.storage.local.set({ backfill: { ...state, at: Date.now() } }).catch(() => {}) : Promise.resolve());
     try {
       const { keys = [] } = await send({ type: 'synced-keys' });
       const have = new Set(keys);
@@ -168,6 +174,7 @@
       await report();
       let batch = [];
       for (const p of todo) {
+        if (!alive()) throw new Error(STALE);
         try {
           const meta = await classMeta(p.sbat_id);
           const testId = (p.type === 'homework_assignment' ? meta.homework : meta.assignment)?.test_id;
@@ -203,6 +210,7 @@
     } catch (e) {
       state.state = 'error';
       state.lastError = e.message;
+      if (!alive()) toast(STALE, false);
     } finally {
       backfilling = false;
       await report();

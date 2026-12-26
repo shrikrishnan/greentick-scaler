@@ -41,12 +41,12 @@ Register an OAuth App once at <https://github.com/settings/applications/new> (an
 
 ## How it works
 
-| Part | File | Job |
-|---|---|---|
-| Page hook | `src/page-hook.js` | Runs in the page at `document_start` and notices `POST /api/v2/tests/{test}/problems/{problem}/evaluate/` calls with `submission_type: "submit"`. |
-| Content script | `src/content.js` | Polls `.../user_submissions` until the verdict is final, then reads the accepted code, class and problem data from Scaler's API with your session. |
-| Service worker | `src/background.js` | Queue, de-duplication (SHA-256 of the code), commits through `src/github.js`. |
-| Helpers | `src/paths.js` | Folder names, file extensions, README and index generation (unit tested). |
+| Part           | File                | Job                                                                                                                                                |
+| -------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page hook      | `src/page-hook.js`  | Runs in the page at `document_start` and notices `POST /api/v2/tests/{test}/problems/{problem}/evaluate/` calls with `submission_type: "submit"`.  |
+| Content script | `src/content.js`    | Polls `.../user_submissions` until the verdict is final, then reads the accepted code, class and problem data from Scaler's API with your session. |
+| Service worker | `src/background.js` | Queue, de-duplication (SHA-256 of the code), commits through `src/github.js`.                                                                      |
+| Helpers        | `src/paths.js`      | Folder names, file extensions, README and index generation (unit tested).                                                                          |
 
 The code that is pushed always comes from Scaler's server response, not from the page message.
 
