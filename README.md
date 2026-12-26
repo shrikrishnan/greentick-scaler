@@ -25,11 +25,13 @@ index.json         # generated index data
 
 1. Clone this repo.
 2. Open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load unpacked**, and select the repo folder.
-3. Create a **private** repository for your solutions, for example `scaler-solutions`.
-4. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new):
-   - Repository access: **Only select repositories** → your solutions repo
-   - Permissions: **Contents → Read and write**
-5. Open the extension's **Settings**, enter the token, owner, repo and branch, and click **Save and test**.
+3. Open the extension's **Settings**:
+   - **Sign in with GitHub**: copy the code shown, approve it on GitHub, then click **Create or connect repository**. This creates a private `scaler-solutions` repo for you. The sign-in asks for the `repo` scope, which is needed to create and write a private repository.
+   - Or, under **Advanced**, use a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) limited to one repository with **Contents → Read and write**. This gives the extension the least access.
+
+### Maintainer: enable "Sign in with GitHub"
+
+Register an OAuth App once at <https://github.com/settings/applications/new> (any homepage and callback URL, for example this repo's URL), tick **Enable Device Flow**, and put its **Client ID** into `src/config.js`. The client ID is public; no client secret is used.
 
 ## Use
 
