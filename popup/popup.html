@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ScalerHub</title>
+  <link rel="stylesheet" href="../ui.css">
+</head>
+<body class="popup">
+  <h1>ScalerHub</h1>
+  <p id="repo" class="muted">Not connected</p>
+  <dl class="stats">
+    <div><dt>Synced</dt><dd id="synced">0</dd></div>
+    <div><dt>Queued</dt><dd id="queued">0</dd></div>
+    <div><dt>Last sync</dt><dd id="lastSync">-</dd></div>
+  </dl>
+  <p id="error" class="error" hidden></p>
+  <p id="backfill" class="muted" hidden></p>
+  <div class="actions">
+    <button id="syncCurrent">Sync this problem</button>
+    <button id="backfillBtn">Sync all solved problems</button>
+    <button id="retry" class="secondary">Retry queue</button>
+  </div>
+  <p id="message" class="muted"></p>
+  <p class="links"><a id="repoLink" href="#" target="_blank" rel="noopener" hidden>Open repository</a> <a href="../options/options.html" target="_blank">Settings</a></p>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "ScalerHub",
+  "version": "0.1.0",
+  "description": "Sync your accepted Scaler Academy solutions to a GitHub repository.",
+  "permissions": ["storage", "alarms", "unlimitedStorage"],
+  "host_permissions": ["https://www.scaler.com/*", "https://api.github.com/*"],
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.scaler.com/academy/*"],
+      "js": ["src/page-hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.scaler.com/academy/*"],
+      "js": ["src/content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "ScalerHub"
+  },
+  "options_page": "options/options.html"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "scaler-hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser extension that syncs accepted Scaler Academy solutions to GitHub.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT"
+}

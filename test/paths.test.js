@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { commitMessage, languageExt, normalizeCode, problemDir, problemReadme, rootReadme, slugify, solutionFiles, indexEntry } from '../src/paths.js';
+
+const item = {
+  key: '204589-72',
+  testId: 204589,
+  problemId: 72,
+  classId: 27616,
+  kind: 'assignment',
+  module: 'Introduction to Programming (Beginner) 1',
+  classTitle: 'Beginner : Loops 2',
+  day: 8,
+  title: 'Palindrome Integer',
+  slug: 'palindrome-integer',
+  topic: 'Math',
+  difficulty: 'easy',
+  judge: 'code',
+  maxScore: 200,
+  statement: '**Problem Description**<br /> Check | palindrome',
+  language: 'Java 8 (array support)',
+  code: 'public class Solution {\r\n}',
+  acceptedAt: '2022-06-02T00:14:39.000Z',
+  runtime: '519 ms',
+  memory: '54516 KB',
+  score: 200,
+  url: 'https://www.scaler.com/academy/mentee-dashboard/class/27616/assignment/problems/72',
+};
+
+test('languageExt maps Scaler language names', () => {
+  assert.equal(languageExt('Java 8 (array support)'), 'java');
+  assert.equal(languageExt('JavaScript (ES6)'), 'js');
+  assert.equal(languageExt('C++17 (gcc-9.2)'), 'cpp');
+  assert.equal(languageExt('C (gcc-14)'), 'c');
+  assert.equal(languageExt('C# (.NET 8)'), 'cs');
+  assert.equal(languageExt('Objective-C (clang 3.3)'), 'm');
+  assert.equal(languageExt('Python 3 (python-3.8)'), 'py');
+  assert.equal(languageExt('GO (1.17.4)'), 'go');
+  assert.equal(languageExt('Kotlin (openjdk8)'), 'kt');
+  assert.equal(languageExt('Scala (scala-2.11.4)'), 'scala');
+  assert.equal(languageExt('MySQL 8', 'sql'), 'sql');
+  assert.equal(languageExt('Brainfuck'), 'txt');
+});
+
+test('slugify keeps paths safe', () => {
+  assert.equal(slugify("SpongeBob's Interview"), 'spongebob-s-interview');
+  assert.equal(slugify('Beginner : Loops 2'), 'beginner-loops-2');
+  assert.equal(slugify('../../etc'), 'etc');
+  assert.equal(slugify(''), '');
+});
+
+test('problemDir groups by module and day', () => {
+  assert.equal(problemDir(item), 'introduction-to-programming-beginner-1/day-008-beginner-loops-2/72-palindrome-integer');
+});
+
+test('normalizeCode uses LF and a final newline', () => {
+  assert.equal(normalizeCode('a\r\nb'), 'a\nb\n');
+});
+
+test('solutionFiles writes code and README', () => {
+  const files = solutionFiles(item);
+  assert.deepEqual(files.map(f => f.path.split('/').pop()), ['Solution.java', 'README.md']);
+  assert.equal(files[0].content, 'public class Solution {\n}\n');
+});
+
+test('problemReadme escapes table cells', () => {
+  const md = problemReadme({ ...item, classTitle: 'A | B' });
+  assert.match(md, /Day 8 · A \\\| B/);
+  assert.match(md, /\| Runtime \| 519 ms · 54516 KB \|/);
+});
+
+test('rootReadme lists entries per module', () => {
+  const index = { a: indexEntry(item), b: indexEntry({ ...item, key: '1-2', module: 'DSA', problemId: 2, day: 40, title: 'Two', kind: 'homework' }) };
+  const md = rootReadme(index);
+  assert.match(md, /\*\*2 problems\.\*\*/);
+  assert.match(md, /## DSA/);
+  assert.match(md, /Additional problem/);
+  assert.ok(md.indexOf('## DSA') < md.indexOf('## Introduction'));
+});
+
+test('commitMessage', () => {
+  assert.equal(commitMessage([item]), 'Accepted: Palindrome Integer (Java 8 (array support), 519 ms)');
+  assert.equal(commitMessage([item, item]), 'Sync 2 accepted solutions');
+});

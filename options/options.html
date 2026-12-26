@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ScalerHub settings</title>
+  <link rel="stylesheet" href="../ui.css">
+</head>
+<body class="options">
+  <h1>ScalerHub settings</h1>
+  <p class="muted">Use a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained personal access token</a>
+    with access to <strong>only</strong> your solutions repository and the permission <strong>Contents: Read and write</strong>.
+    The token is stored only in this browser profile (<code>chrome.storage.local</code>).</p>
+  <form id="form">
+    <label>GitHub token<input id="token" type="password" autocomplete="off" required></label>
+    <label>Owner<input id="owner" required placeholder="shrikrishnan"></label>
+    <label>Repository<input id="repo" required placeholder="scaler-solutions"></label>
+    <label>Branch<input id="branch" required value="main"></label>
+    <div class="actions">
+      <button type="submit">Save and test</button>
+    </div>
+  </form>
+  <p id="result" class="muted"></p>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
