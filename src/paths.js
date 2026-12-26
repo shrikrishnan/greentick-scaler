@@ -115,13 +115,13 @@ function countBy(list, key) {
   return Object.entries(out).sort((a, b) => b[1] - a[1]);
 }
 
-export function rootReadme(index) {
+export function rootReadme(index, projectUrl) {
   const entries = Object.values(index).sort((a, b) =>
     String(a.module).localeCompare(String(b.module)) || (a.day ?? 0) - (b.day ?? 0) || String(a.title).localeCompare(String(b.title)));
   const lines = [
     '# Scaler Academy solutions',
     '',
-    `Accepted solutions synced by [ScalerHub](https://github.com/shrikrishnan/scaler-hub). **${entries.length} problems.**`,
+    `Accepted solutions synced by ${projectUrl ? `[ScalerHub](${projectUrl})` : 'ScalerHub'}. **${entries.length} problems.**`,
     '',
     `Difficulty: ${countBy(entries, 'difficulty').map(([k, n]) => `${k} ${n}`).join(' · ')}  `,
     `Languages: ${countBy(entries, 'language').map(([k, n]) => `${k} ${n}`).join(' · ')}`,

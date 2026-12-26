@@ -70,7 +70,7 @@ async function flushOnce() {
     const nextIndex = { ...index };
     for (const item of items) nextIndex[item.key] = indexEntry(item);
     const files = items.flatMap(solutionFiles);
-    files.push({ path: 'README.md', content: rootReadme(nextIndex) });
+    files.push({ path: 'README.md', content: rootReadme(nextIndex, chrome.runtime.getManifest().homepage_url) });
     files.push({ path: 'index.json', content: `${JSON.stringify(nextIndex, null, 2)}\n` });
     await gh.commitFiles(files, commitMessage(items));
 
@@ -144,10 +144,6 @@ async function handle(msg, sender) {
       await set({ lastError: null });
       await flush();
       return { ok: true, ...(await status()) };
-    case 'test-config': {
-      const info = await new GitHub(msg.config).checkAccess();
-      return { ok: true, ...info };
-    }
     default:
       return { ok: false, error: 'Unknown message' };
   }
@@ -163,4 +159,8 @@ chrome.runtime.onInstalled.addListener(() => chrome.alarms.create('flush', { per
 chrome.runtime.onStartup.addListener(() => chrome.alarms.create('flush', { periodInMinutes: 5 }));
 chrome.alarms.onAlarm.addListener(a => {
   if (a.name === 'flush') flush();
+});
+
+chrome.storage.onChanged.addListener(changes => {
+  if (changes.config) remoteIndexMerged = false;
 });

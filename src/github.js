@@ -13,8 +13,10 @@ export class GitHub {
   }
 
   async request(method, path, body, accept = 'application/vnd.github+json') {
+    // GitHub sends max-age=60; a cached branch head makes the next commit a non-fast-forward.
     const r = await fetch(API + path, {
       method,
+      cache: 'no-store',
       headers: {
         Authorization: `Bearer ${this.token}`,
         Accept: accept,
@@ -36,6 +38,26 @@ export class GitHub {
   async checkAccess() {
     const repo = await this.request('GET', this.path(''));
     return { fullName: repo.full_name, private: repo.private, defaultBranch: repo.default_branch, url: repo.html_url };
+  }
+
+  async login() {
+    return (await this.request('GET', '/user')).login;
+  }
+
+  // Uses the repository if it exists, otherwise creates it (private, with a README so it has a branch).
+  async ensureRepo({ isPrivate = true } = {}) {
+    try {
+      return { ...(await this.checkAccess()), created: false };
+    } catch (e) {
+      if (e.status !== 404) throw e;
+    }
+    const repo = await this.request('POST', '/user/repos', {
+      name: this.repo,
+      private: isPrivate,
+      auto_init: true,
+      description: 'My accepted Scaler Academy solutions, synced by ScalerHub',
+    });
+    return { fullName: repo.full_name, private: repo.private, defaultBranch: repo.default_branch, url: repo.html_url, created: true };
   }
 
   async readText(file) {
@@ -64,7 +86,9 @@ export class GitHub {
 
   // One commit for all files (Git Data API), retried if the branch moved meanwhile.
   async commitFiles(files, message) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    const attempts = 5;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      if (attempt > 0) await new Promise(r => setTimeout(r, 1000 * attempt));
       const head = await this.head();
       if (!head) {
         await this.initialize();
@@ -81,7 +105,7 @@ export class GitHub {
         await this.request('PATCH', this.path(`/git/refs/heads/${this.branch}`), { sha: commit.sha });
         return { sha: commit.sha, unchanged: false };
       } catch (e) {
-        if (e.status !== 422 || attempt === 2) throw e;
+        if (e.status !== 422 || attempt === attempts - 1) throw e;
       }
     }
     throw new Error('Could not update the branch');

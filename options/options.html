@@ -7,19 +7,57 @@
 </head>
 <body class="options">
   <h1>ScalerHub settings</h1>
-  <p class="muted">Use a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained personal access token</a>
-    with access to <strong>only</strong> your solutions repository and the permission <strong>Contents: Read and write</strong>.
-    The token is stored only in this browser profile (<code>chrome.storage.local</code>).</p>
-  <form id="form">
-    <label>GitHub token<input id="token" type="password" autocomplete="off" required></label>
-    <label>Owner<input id="owner" required placeholder="shrikrishnan"></label>
-    <label>Repository<input id="repo" required placeholder="scaler-solutions"></label>
-    <label>Branch<input id="branch" required value="main"></label>
-    <div class="actions">
-      <button type="submit">Save and test</button>
+  <p id="status" class="muted">Not connected.</p>
+
+  <section id="oauth">
+    <h2>1. Sign in with GitHub</h2>
+    <div id="signedOut">
+      <div class="actions"><button id="signIn" type="button">Sign in with GitHub</button></div>
+      <div id="device" hidden>
+        <p>Enter this code on GitHub:</p>
+        <p class="code" id="userCode"></p>
+        <div class="actions row">
+          <button id="openGitHub" type="button">Copy code and open GitHub</button>
+          <button id="cancel" type="button" class="secondary">Cancel</button>
+        </div>
+        <p class="muted" id="deviceHint">Waiting for you to approve on GitHub...</p>
+      </div>
     </div>
-  </form>
+    <div id="signedIn" hidden>
+      <p>Signed in as <strong id="login"></strong>.</p>
+      <div class="actions row">
+        <button id="signOut" type="button" class="secondary">Sign out</button>
+        <a id="revoke" href="https://github.com/settings/applications" target="_blank" rel="noopener">Revoke access on GitHub</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="repoSection" hidden>
+    <h2>2. Solutions repository</h2>
+    <form id="repoForm">
+      <label>Repository name<input id="repoName" required value="scaler-solutions" placeholder="scaler-solutions"></label>
+      <label class="check"><input id="private" type="checkbox" checked> Private (recommended: Scaler assignments are graded)</label>
+      <div class="actions"><button type="submit">Create or connect repository</button></div>
+    </form>
+  </section>
+
   <p id="result" class="muted"></p>
+
+  <details id="advanced">
+    <summary>Advanced: use a personal access token instead</summary>
+    <p class="muted">Create a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained personal access token</a>
+      with access to <strong>only</strong> your solutions repository and <strong>Contents: Read and write</strong>.
+      This gives the extension the least access.</p>
+    <form id="patForm">
+      <label>GitHub token<input id="token" type="password" autocomplete="off" required></label>
+      <label>Owner<input id="owner" required placeholder="your-github-username"></label>
+      <label>Repository<input id="repo" required placeholder="scaler-solutions"></label>
+      <label>Branch<input id="branch" required value="main"></label>
+      <div class="actions"><button type="submit">Save and test</button></div>
+    </form>
+  </details>
+
+  <p class="muted small">Your token is stored only in this browser profile (<code>chrome.storage.local</code>) and is sent only to GitHub.</p>
   <script type="module" src="options.js"></script>
 </body>
 </html>

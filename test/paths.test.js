@@ -71,7 +71,9 @@ test('problemReadme escapes table cells', () => {
 
 test('rootReadme lists entries per module', () => {
   const index = { a: indexEntry(item), b: indexEntry({ ...item, key: '1-2', module: 'DSA', problemId: 2, day: 40, title: 'Two', kind: 'homework' }) };
-  const md = rootReadme(index);
+  const md = rootReadme(index, 'https://example.com/scaler-hub');
+  assert.match(md, /\[ScalerHub\]\(https:\/\/example\.com\/scaler-hub\)/);
+  assert.match(rootReadme(index), /synced by ScalerHub\./);
   assert.match(md, /\*\*2 problems\.\*\*/);
   assert.match(md, /## DSA/);
   assert.match(md, /Additional problem/);
