@@ -4,7 +4,7 @@ import { commitMessage, indexEntry, rootReadme, solutionFiles } from './paths.js
 const BATCH = 25;
 const MAX_CODE = 200_000;
 // Bump when the files written per problem change, so a backfill rewrites older problems once.
-const FORMAT = 4;
+const FORMAT = 5;
 let flushing = null;
 let remoteIndexMerged = false;
 
@@ -25,14 +25,15 @@ function validItem(i) {
     && Array.isArray(accepted) && accepted.length <= 10
     && accepted.every(a => typeof a?.code === 'string' && a.code.length <= MAX_CODE)
     && Array.isArray(hints) && hints.length <= 10
-    && hints.every(h => typeof h?.markdown === 'string' && h.markdown.length <= MAX_CODE);
+    && hints.every(h => typeof h?.markdown === 'string' && h.markdown.length <= MAX_CODE
+      && (h.solutions ?? []).length <= 30 && (h.solutions ?? []).every(s => typeof s?.code === 'string' && s.code.length <= MAX_CODE));
 }
 
 const itemHash = item => sha256([
   FORMAT,
   item.code,
   ...(item.accepted || []).map(a => a.code),
-  ...(item.hints || []).map(h => `${h.title}\n${h.markdown}\n${h.solution?.code || ''}`),
+  ...(item.hints || []).map(h => [h.title, h.markdown, ...(h.solutions || []).map(s => `${s.language}\n${s.code}`)].join('\n')),
 ].join('\u0000'));
 
 async function enqueue(items, tabId) {

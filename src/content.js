@@ -65,15 +65,16 @@
     .filter(s => s.status === 'correct_answer' && s.submission_content)
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 
-  // Reference solution in the user's language (else the same language family, else any).
-  function pickSolution(cs, languageId, language) {
+  // All reference solutions (fast > light > editorial per language); the user's language first.
+  function allSolutions(cs, languageId, language) {
     const sols = { ...(cs?.editorial_solutions || {}), ...(cs?.light_solutions || {}), ...(cs?.fast_solutions || {}) };
-    const ids = Object.keys(sols).filter(id => sols[id]);
-    if (!ids.length) return null;
     const family = s => String(s || '').toLowerCase().split(/[\s(]/)[0];
-    const id = ids.includes(String(languageId)) ? String(languageId)
-      : ids.find(i => family(cs.language_names?.[i]) === family(language)) || ids[0];
-    return { language: cs.language_names?.[id] || language, code: htmlToCode(sols[id]) };
+    const rank = id => (id === String(languageId) ? 0 : family(cs.language_names?.[id]) === family(language) ? 1 : 2);
+    return Object.keys(sols)
+      .filter(id => sols[id] && id !== '9999')
+      .sort((a, b) => rank(a) - rank(b) || Number(a) - Number(b))
+      .map(id => ({ language: cs.language_names?.[id] || `Language ${id}`, code: htmlToCode(sols[id]) }))
+      .filter(s => s.code.trim());
   }
 
   const HINT_KEYS = {
@@ -102,7 +103,7 @@
           title: a.title || h.title,
           // Video URLs are pre-signed and expire after a few days.
           markdown: /X-Amz-Signature/i.test(html) ? `[Watch the video explanation on Scaler](${problemUrl}/hints)` : htmlToMarkdown(html),
-          solution: a.complete_solution ? pickSolution(a.complete_solution, sub.programming_language_id, sub.programming_language) : null,
+          solutions: a.complete_solution ? allSolutions(a.complete_solution, sub.programming_language_id, sub.programming_language) : [],
         });
       } catch { /* hint not readable: skip */ }
     }

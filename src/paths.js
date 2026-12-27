@@ -89,9 +89,22 @@ function fence(code, lang = '') {
   return `${ticks}${lang}\n${text}\n${ticks}`;
 }
 
+// Scaler's reference solutions (from an opened Complete Solution), one file per language.
+export function referenceFiles(item) {
+  const used = new Set();
+  return (item.hints || []).flatMap(h => h.solutions || []).map(s => {
+    const base = slugify(String(s.language).replace(/\+\+/g, 'pp').replace(/#/g, 'sharp')) || 'solution';
+    let name = base;
+    for (let n = 2; used.has(name); n++) name = `${base}-${n}`;
+    used.add(name);
+    return { name: `reference/${name}.${languageExt(s.language, item.judge)}`, content: normalizeCode(s.code), language: s.language };
+  });
+}
+
 function hintsSection(item) {
   const hints = item.hints || [];
   if (!hints.length) return [];
+  const refs = referenceFiles(item);
   return [
     '## Hints',
     '',
@@ -100,7 +113,12 @@ function hintsSection(item) {
       '',
       h.markdown ? h.markdown.trim() : '',
       '',
-      ...(h.solution?.code ? [`**Reference solution (${h.solution.language})**`, '', fence(h.solution.code, languageExt(h.solution.language, item.judge)), ''] : []),
+      ...(h.solutions?.length ? [
+        `**Reference solutions:** ${refs.map(r => `[${cell(r.language)}](${encodeURI(r.name)})`).join(' · ')}`,
+        '',
+        fence(refs[0].content, languageExt(refs[0].language, item.judge)),
+        '',
+      ] : []),
     ]),
   ];
 }
@@ -141,6 +159,7 @@ export function solutionFiles(item) {
   return [
     { path: `${dir}/Solution.${languageExt(item.language, item.judge)}`, content: normalizeCode(item.code) },
     ...acceptedFiles(item).map(f => ({ path: `${dir}/${f.name}`, content: f.content })),
+    ...referenceFiles(item).map(f => ({ path: `${dir}/${f.name}`, content: f.content })),
     { path: `${dir}/README.md`, content: problemReadme(item) },
   ];
 }

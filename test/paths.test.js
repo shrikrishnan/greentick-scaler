@@ -105,11 +105,18 @@ test('opened hints and the reference solution go into the README', () => {
     ...item,
     hints: [
       { title: 'Hint 1', markdown: 'Think about **binary search**.', solution: null },
-      { title: 'Complete Solution', markdown: '', solution: { language: 'Java Array', code: 'class A { String s = "```"; }' } },
+      { title: 'Complete Solution', markdown: '', solutions: [
+        { language: 'Java Array', code: 'class A { String s = "```"; }' },
+        { language: 'C++', code: 'int main() {}' },
+        { language: 'Python 3', code: 'print(1)' },
+      ] },
     ],
   });
   assert.match(md, /## Hints\n\n### Hint 1\n\nThink about \*\*binary search\*\*\./);
-  assert.match(md, /\*\*Reference solution \(Java Array\)\*\*\n\n````java\nclass A/);
+  assert.match(md, /\*\*Reference solutions:\*\* \[Java Array\]\(reference\/java-array\.java\) · \[C\+\+\]\(reference\/cpp\.cpp\) · \[Python 3\]\(reference\/python-3\.py\)/);
+  assert.match(md, /````java\nclass A/);
+  const withRefs = { ...item, hints: [{ title: 'Complete Solution', markdown: '', solutions: [{ language: 'C++', code: 'x' }, { language: 'C# (.NET 8)', code: 'y' }] }] };
+  assert.deepEqual(solutionFiles(withRefs).map(f => f.path.split('72-palindrome-integer/')[1]), ['Solution.java', 'reference/cpp.cpp', 'reference/csharp-net-8.cs', 'README.md']);
   assert.doesNotMatch(problemReadme(item), /## Hints/);
 });
 
