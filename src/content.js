@@ -57,7 +57,18 @@
     throw new Error(`Class not found for test ${testId}`);
   }
 
-  async function buildItem({ classId, testId, problemId, sub }) {
+  const MAX_ACCEPTED = 10;
+  const runtimeOf = s => (s.time != null ? `${s.time} ${s.time_unit || 'ms'}` : null);
+  const memoryOf = s => (s.memory != null ? `${s.memory} ${s.memory_unit || 'KB'}` : null);
+  const acceptedOf = subs => subs
+    .filter(s => s.status === 'correct_answer' && s.submission_content)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+
+  // `subs` = all submissions of the problem; the newest accepted one is the main solution.
+  async function buildItem({ classId, testId, problemId, subs }) {
+    const accepted = acceptedOf(subs).slice(0, MAX_ACCEPTED);
+    const sub = accepted[0];
+    if (!sub) throw new Error('No accepted submission.');
     const [meta, list, detail] = await Promise.all([classMeta(classId), testProblems(testId), problemDetail(testId, problemId)]);
     const row = list.find(x => x.problem_id === problemId) || {};
     const kind = kindOf(meta, testId);
@@ -80,10 +91,20 @@
       language: sub.programming_language || '',
       code: sub.submission_content || '',
       acceptedAt: sub.created_at,
-      runtime: sub.time != null ? `${sub.time} ${sub.time_unit || 'ms'}` : null,
-      memory: sub.memory != null ? `${sub.memory} ${sub.memory_unit || 'KB'}` : null,
+      runtime: runtimeOf(sub),
+      memory: memoryOf(sub),
       score: sub.score ?? null,
       submissionId: sub.id,
+      attempts: subs.length,
+      acceptedCount: acceptedOf(subs).length,
+      accepted: accepted.reverse().map(s => ({
+        id: s.id,
+        language: s.programming_language || '',
+        code: s.submission_content,
+        acceptedAt: s.created_at,
+        runtime: runtimeOf(s),
+        memory: memoryOf(s),
+      })),
       url: `https://www.scaler.com/academy/mentee-dashboard/class/${classId}/${kind}/problems/${problemId}`,
     };
   }
@@ -123,7 +144,7 @@
         if (!sub || PENDING.has(sub.status)) continue;
         if (sub.status !== 'correct_answer') return;
         const classId = await resolveClass(testId, problemId);
-        const item = await buildItem({ classId, testId, problemId, sub });
+        const item = await buildItem({ classId, testId, problemId, subs });
         const r = await send({ type: 'enqueue', items: [item] });
         if (!r?.ok) toast(`ScalerHub: ${r?.error || 'not synced'}`, false);
         else if (r.queued) toast('ScalerHub: accepted, syncing to GitHub...');
@@ -167,9 +188,9 @@
     const p = await currentProblem();
     if (!p) throw new Error('Open a Scaler problem page first.');
     const { classId, testId, problemId } = p;
-    const sub = (await submissions(testId, problemId)).find(s => s.status === 'correct_answer');
-    if (!sub) throw new Error('No accepted submission for this problem yet.');
-    const item = await buildItem({ classId, testId, problemId, sub });
+    const subs = await submissions(testId, problemId);
+    if (!acceptedOf(subs).length) throw new Error('No accepted submission for this problem yet.');
+    const item = await buildItem({ classId, testId, problemId, subs });
     const r = await send({ type: 'enqueue', items: [item] });
     if (!r?.ok) throw new Error(r?.error || 'Not queued');
     return { queued: r.queued, title: item.title };
@@ -201,11 +222,11 @@
           if (!testId || have.has(key)) {
             state.skipped++;
           } else {
-            const sub = (await submissions(testId, p.ib_problem_id)).find(s => s.status === 'correct_answer');
-            if (!sub) {
+            const subs = await submissions(testId, p.ib_problem_id);
+            if (!acceptedOf(subs).length) {
               state.skipped++;
             } else {
-              batch.push(await buildItem({ classId: p.sbat_id, testId, problemId: p.ib_problem_id, sub }));
+              batch.push(await buildItem({ classId: p.sbat_id, testId, problemId: p.ib_problem_id, subs }));
               await sleep(300);
             }
           }

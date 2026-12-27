@@ -54,6 +54,35 @@ const cell = v => String(v ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const kindLabel = kind => (kind === 'homework' ? 'Additional problem' : 'Assignment');
 const day = iso => (iso ? String(iso).slice(0, 10) : '');
 
+// With more than one accepted submission, each one is also kept under submissions/ (oldest = 01).
+export function acceptedFiles(item) {
+  const list = item.accepted || [];
+  if (list.length < 2) return [];
+  return list.map((s, i) => ({
+    name: `submissions/${String(i + 1).padStart(2, '0')}-${day(s.acceptedAt) || 'unknown'}.${languageExt(s.language, item.judge)}`,
+    content: normalizeCode(s.code),
+    submission: s,
+  }));
+}
+
+function submissionsSection(item) {
+  const files = acceptedFiles(item);
+  if (!files.length) return [];
+  const latest = files.length - 1;
+  return [
+    `## Accepted submissions (${files.length})`,
+    '',
+    '| # | Accepted | Language | Runtime | Memory | Code |',
+    '|---|---|---|---|---|---|',
+    ...files.map((f, i) => {
+      const s = f.submission;
+      const label = i === latest ? `${f.name.split('/')[1]} (latest = Solution)` : f.name.split('/')[1];
+      return `| ${i + 1} | ${cell(String(s.acceptedAt || '').replace('T', ' ').slice(0, 16))} | ${cell(s.language)} | ${cell(s.runtime)} | ${cell(s.memory)} | [${cell(label)}](${encodeURI(f.name)}) |`;
+    }),
+    '',
+  ];
+}
+
 export function problemReadme(item) {
   const rows = [
     ['Module', item.module],
@@ -65,6 +94,7 @@ export function problemReadme(item) {
     ['Runtime', [item.runtime, item.memory].filter(Boolean).join(' · ')],
     ['Score', item.score != null ? `${item.score}${item.maxScore != null ? ` / ${item.maxScore}` : ''}` : ''],
     ['Accepted', day(item.acceptedAt)],
+    ['Attempts', item.attempts ? `${item.attempts} (${item.acceptedCount ?? 1} accepted)` : ''],
   ].filter(([, v]) => v !== '' && v != null);
   return [
     `# ${item.title}`,
@@ -75,6 +105,7 @@ export function problemReadme(item) {
     '|---|---|',
     ...rows.map(([k, v]) => `| ${k} | ${cell(v)} |`),
     '',
+    ...submissionsSection(item),
     '## Problem',
     '',
     item.statement ? String(item.statement).replace(/\r\n?/g, '\n').trim() : '_Statement not available._',
@@ -86,6 +117,7 @@ export function solutionFiles(item) {
   const dir = problemDir(item);
   return [
     { path: `${dir}/Solution.${languageExt(item.language, item.judge)}`, content: normalizeCode(item.code) },
+    ...acceptedFiles(item).map(f => ({ path: `${dir}/${f.name}`, content: f.content })),
     { path: `${dir}/README.md`, content: problemReadme(item) },
   ];
 }
@@ -103,6 +135,7 @@ export function indexEntry(item) {
     difficulty: item.difficulty,
     language: item.language,
     acceptedAt: item.acceptedAt,
+    acceptedCount: item.acceptedCount ?? 1,
   };
 }
 
@@ -131,7 +164,7 @@ export function rootReadme(index, projectUrl) {
     if (i === 0 || entries[i - 1].module !== e.module) {
       lines.push(`## ${e.module || 'Other'}`, '', '| Day | Class | Problem | Type | Difficulty | Language |', '|---|---|---|---|---|---|');
     }
-    lines.push(`| ${cell(e.day)} | ${cell(e.classTitle)} | [${cell(e.title)}](${encodeURI(e.dir)}/) | ${kindLabel(e.kind)} | ${cell(e.difficulty)} | ${cell(e.language)} |`);
+    lines.push(`| ${cell(e.day)} | ${cell(e.classTitle)} | [${cell(e.title)}](${encodeURI(e.dir)}/)${e.acceptedCount > 1 ? ` (${e.acceptedCount}×)` : ''} | ${kindLabel(e.kind)} | ${cell(e.difficulty)} | ${cell(e.language)} |`);
     if (i === entries.length - 1 || entries[i + 1].module !== e.module) lines.push('');
   });
   return lines.join('\n');

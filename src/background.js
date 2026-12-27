@@ -3,6 +3,8 @@ import { commitMessage, indexEntry, rootReadme, solutionFiles } from './paths.js
 
 const BATCH = 25;
 const MAX_CODE = 200_000;
+// Bump when the files written per problem change, so a backfill rewrites older problems once.
+const FORMAT = 2;
 let flushing = null;
 let remoteIndexMerged = false;
 
@@ -15,16 +17,21 @@ async function sha256(text) {
 }
 
 function validItem(i) {
+  const accepted = i?.accepted ?? [];
   return i && typeof i.key === 'string' && /^\d+-\d+$/.test(i.key)
     && typeof i.code === 'string' && i.code.length > 0 && i.code.length <= MAX_CODE
-    && typeof i.title === 'string';
+    && typeof i.title === 'string'
+    && Array.isArray(accepted) && accepted.length <= 10
+    && accepted.every(a => typeof a?.code === 'string' && a.code.length <= MAX_CODE);
 }
+
+const itemHash = item => sha256([FORMAT, item.code, ...(item.accepted || []).map(a => a.code)].join('\u0000'));
 
 async function enqueue(items, tabId) {
   let { queue = [], synced = {} } = await get(['queue', 'synced']);
   let added = 0;
   for (const item of items.filter(validItem)) {
-    const hash = await sha256(item.code);
+    const hash = await itemHash(item);
     if (synced[item.key]?.hash === hash) continue;
     if (queue.some(q => q.item.key === item.key && q.hash === hash)) continue;
     queue = queue.filter(q => q.item.key !== item.key);
@@ -75,7 +82,7 @@ async function flushOnce() {
     await gh.commitFiles(files, commitMessage(items));
 
     const now = new Date().toISOString();
-    for (const b of batch) synced[b.item.key] = { hash: b.hash, dir: nextIndex[b.item.key].dir, at: now };
+    for (const b of batch) synced[b.item.key] = { hash: b.hash, dir: nextIndex[b.item.key].dir, at: now, v: b.item.accepted ? FORMAT : 1 };
     const { queue: latest = [] } = await get('queue');
     const done = new Set(batch.map(b => `${b.item.key}:${b.hash}`));
     await set({
@@ -136,7 +143,8 @@ async function handle(msg, sender) {
     }
     case 'synced-keys': {
       const { synced = {}, queue = [] } = await get(['synced', 'queue']);
-      return { ok: true, keys: [...Object.keys(synced), ...queue.map(q => q.item.key)] };
+      const current = Object.keys(synced).filter(k => synced[k].v === FORMAT);
+      return { ok: true, keys: [...current, ...queue.map(q => q.item.key)] };
     }
     case 'inject':
       await injectInto(msg.tabId);

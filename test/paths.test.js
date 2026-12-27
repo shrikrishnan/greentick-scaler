@@ -80,6 +80,26 @@ test('rootReadme lists entries per module', () => {
   assert.ok(md.indexOf('## DSA') < md.indexOf('## Introduction'));
 });
 
+test('several accepted submissions are all kept and listed', () => {
+  const multi = {
+    ...item,
+    attempts: 6,
+    acceptedCount: 2,
+    accepted: [
+      { id: 1, language: 'Java 8 (array support)', code: 'old', acceptedAt: '2022-06-02T00:08:00.000Z', runtime: '520 ms', memory: '1 KB' },
+      { id: 2, language: 'Python 3 (python-3.8)', code: 'new', acceptedAt: '2022-06-02T00:14:39.000Z', runtime: '519 ms', memory: '2 KB' },
+    ],
+  };
+  const paths = solutionFiles(multi).map(f => f.path.split('72-palindrome-integer/')[1]);
+  assert.deepEqual(paths, ['Solution.java', 'submissions/01-2022-06-02.java', 'submissions/02-2022-06-02.py', 'README.md']);
+  const md = problemReadme(multi);
+  assert.match(md, /## Accepted submissions \(2\)/);
+  assert.match(md, /\[02-2022-06-02\.py \(latest = Solution\)\]\(submissions\/02-2022-06-02\.py\)/);
+  assert.match(md, /\| Attempts \| 6 \(2 accepted\) \|/);
+  assert.equal(solutionFiles(item).length, 2);
+  assert.match(rootReadme({ a: indexEntry(multi) }), /\(2×\)/);
+});
+
 test('commitMessage', () => {
   assert.equal(commitMessage([item]), 'Accepted: Palindrome Integer (Java 8 (array support), 519 ms)');
   assert.equal(commitMessage([item, item]), 'Sync 2 accepted solutions');
