@@ -83,6 +83,28 @@ function submissionsSection(item) {
   ];
 }
 
+function fence(code, lang = '') {
+  const text = String(code || '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  const ticks = '`'.repeat(Math.max(3, ...(text.match(/`+/g) || []).map(s => s.length + 1)));
+  return `${ticks}${lang}\n${text}\n${ticks}`;
+}
+
+function hintsSection(item) {
+  const hints = item.hints || [];
+  if (!hints.length) return [];
+  return [
+    '## Hints opened on Scaler',
+    '',
+    ...hints.flatMap(h => [
+      `### ${h.title}`,
+      '',
+      h.markdown ? h.markdown.trim() : '',
+      '',
+      ...(h.solution?.code ? [`**Reference solution (${h.solution.language})**`, '', fence(h.solution.code, languageExt(h.solution.language, item.judge)), ''] : []),
+    ]),
+  ];
+}
+
 export function problemReadme(item) {
   const rows = [
     ['Module', item.module],
@@ -110,6 +132,7 @@ export function problemReadme(item) {
     '',
     item.statement ? String(item.statement).replace(/\r\n?/g, '\n').trim() : '_Statement not available._',
     '',
+    ...hintsSection(item),
   ].join('\n');
 }
 

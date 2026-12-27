@@ -100,6 +100,19 @@ test('several accepted submissions are all kept and listed', () => {
   assert.match(rootReadme({ a: indexEntry(multi) }), /\(2×\)/);
 });
 
+test('opened hints and the reference solution go into the README', () => {
+  const md = problemReadme({
+    ...item,
+    hints: [
+      { title: 'Hint 1', markdown: 'Think about **binary search**.', solution: null },
+      { title: 'Complete Solution', markdown: '', solution: { language: 'Java Array', code: 'class A { String s = "```"; }' } },
+    ],
+  });
+  assert.match(md, /## Hints opened on Scaler\n\n### Hint 1\n\nThink about \*\*binary search\*\*\./);
+  assert.match(md, /\*\*Reference solution \(Java Array\)\*\*\n\n````java\nclass A/);
+  assert.doesNotMatch(problemReadme(item), /Hints opened/);
+});
+
 test('commitMessage', () => {
   assert.equal(commitMessage([item]), 'Accepted: Palindrome Integer (Java 8 (array support), 519 ms)');
   assert.equal(commitMessage([item, item]), 'Sync 2 accepted solutions');

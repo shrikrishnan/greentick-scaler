@@ -58,11 +58,40 @@
   }
 
   const MAX_ACCEPTED = 10;
+  const { htmlToMarkdown, htmlToCode } = globalThis.ScalerHubMarkdown;
   const runtimeOf = s => (s.time != null ? `${s.time} ${s.time_unit || 'ms'}` : null);
   const memoryOf = s => (s.memory != null ? `${s.memory} ${s.memory_unit || 'KB'}` : null);
   const acceptedOf = subs => subs
     .filter(s => s.status === 'correct_answer' && s.submission_content)
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+
+  // Reference solution in the user's language (else the same language family, else any).
+  function pickSolution(cs, languageId, language) {
+    const sols = { ...(cs?.editorial_solutions || {}), ...(cs?.light_solutions || {}), ...(cs?.fast_solutions || {}) };
+    const ids = Object.keys(sols).filter(id => sols[id]);
+    if (!ids.length) return null;
+    const family = s => String(s || '').toLowerCase().split(/[\s(]/)[0];
+    const id = ids.includes(String(languageId)) ? String(languageId)
+      : ids.find(i => family(cs.language_names?.[i]) === family(language)) || ids[0];
+    return { language: cs.language_names?.[id] || language, code: htmlToCode(sols[id]) };
+  }
+
+  // Only hints already opened on Scaler are read, so syncing never unlocks a hint or costs points.
+  async function openedHints(testId, problemId, detail, sub) {
+    const opened = (detail.hints?.hints || []).filter(h => h.accessed);
+    const out = [];
+    for (const h of opened) {
+      try {
+        const a = (await getJson(`/api/v2/tests/${testId}/problems/${problemId}/hints/${h.id}`)).data.attributes;
+        out.push({
+          title: a.title || h.title,
+          markdown: htmlToMarkdown(a.markdown_content),
+          solution: a.complete_solution ? pickSolution(a.complete_solution, sub.programming_language_id, sub.programming_language) : null,
+        });
+      } catch { /* hint not readable: skip */ }
+    }
+    return out;
+  }
 
   // `subs` = all submissions of the problem; the newest accepted one is the main solution.
   async function buildItem({ classId, testId, problemId, subs }) {
@@ -72,6 +101,7 @@
     const [meta, list, detail] = await Promise.all([classMeta(classId), testProblems(testId), problemDetail(testId, problemId)]);
     const row = list.find(x => x.problem_id === problemId) || {};
     const kind = kindOf(meta, testId);
+    const hints = await openedHints(testId, problemId, detail, sub);
     return {
       key: `${testId}-${problemId}`,
       testId,
@@ -87,7 +117,8 @@
       difficulty: row.difficulty_level || detail.meta?.difficulty_level || '',
       judge: row.judge_type || detail.meta?.judge_type || '',
       maxScore: row.total_score ?? detail.meta?.max_score ?? null,
-      statement: detail.meta?.markdown_content || '',
+      statement: htmlToMarkdown(detail.meta?.article?.content) || detail.meta?.markdown_content || '',
+      hints,
       language: sub.programming_language || '',
       code: sub.submission_content || '',
       acceptedAt: sub.created_at,

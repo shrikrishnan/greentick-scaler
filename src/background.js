@@ -4,7 +4,7 @@ import { commitMessage, indexEntry, rootReadme, solutionFiles } from './paths.js
 const BATCH = 25;
 const MAX_CODE = 200_000;
 // Bump when the files written per problem change, so a backfill rewrites older problems once.
-const FORMAT = 2;
+const FORMAT = 3;
 let flushing = null;
 let remoteIndexMerged = false;
 
@@ -18,14 +18,22 @@ async function sha256(text) {
 
 function validItem(i) {
   const accepted = i?.accepted ?? [];
+  const hints = i?.hints ?? [];
   return i && typeof i.key === 'string' && /^\d+-\d+$/.test(i.key)
     && typeof i.code === 'string' && i.code.length > 0 && i.code.length <= MAX_CODE
     && typeof i.title === 'string'
     && Array.isArray(accepted) && accepted.length <= 10
-    && accepted.every(a => typeof a?.code === 'string' && a.code.length <= MAX_CODE);
+    && accepted.every(a => typeof a?.code === 'string' && a.code.length <= MAX_CODE)
+    && Array.isArray(hints) && hints.length <= 10
+    && hints.every(h => typeof h?.markdown === 'string' && h.markdown.length <= MAX_CODE);
 }
 
-const itemHash = item => sha256([FORMAT, item.code, ...(item.accepted || []).map(a => a.code)].join('\u0000'));
+const itemHash = item => sha256([
+  FORMAT,
+  item.code,
+  ...(item.accepted || []).map(a => a.code),
+  ...(item.hints || []).map(h => `${h.title}\n${h.markdown}\n${h.solution?.code || ''}`),
+].join('\u0000'));
 
 async function enqueue(items, tabId) {
   let { queue = [], synced = {} } = await get(['queue', 'synced']);
@@ -173,7 +181,7 @@ async function injectIntoOpenTabs() {
 }
 
 function injectInto(tabId) {
-  return chrome.scripting.executeScript({ target: { tabId }, files: ['src/content.js'] });
+  return chrome.scripting.executeScript({ target: { tabId }, files: ['src/markdown.js', 'src/content.js'] });
 }
 
 chrome.runtime.onInstalled.addListener(() => {
