@@ -108,9 +108,9 @@ test('opened hints and the reference solution go into the README', () => {
       { title: 'Complete Solution', markdown: '', solution: { language: 'Java Array', code: 'class A { String s = "```"; }' } },
     ],
   });
-  assert.match(md, /## Hints opened on Scaler\n\n### Hint 1\n\nThink about \*\*binary search\*\*\./);
+  assert.match(md, /## Hints\n\n### Hint 1\n\nThink about \*\*binary search\*\*\./);
   assert.match(md, /\*\*Reference solution \(Java Array\)\*\*\n\n````java\nclass A/);
-  assert.doesNotMatch(problemReadme(item), /Hints opened/);
+  assert.doesNotMatch(problemReadme(item), /## Hints/);
 });
 
 test('commitMessage', () => {

@@ -4,7 +4,7 @@ import { commitMessage, indexEntry, rootReadme, solutionFiles } from './paths.js
 const BATCH = 25;
 const MAX_CODE = 200_000;
 // Bump when the files written per problem change, so a backfill rewrites older problems once.
-const FORMAT = 3;
+const FORMAT = 4;
 let flushing = null;
 let remoteIndexMerged = false;
 

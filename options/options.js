@@ -124,4 +124,12 @@ $('patForm').addEventListener('submit', async e => {
   render();
 });
 
+$('freeHints').addEventListener('change', async () => {
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  await chrome.storage.local.set({ settings: { ...settings, freeHints: $('freeHints').checked } });
+  say($('freeHints').checked ? 'Free hints will be synced.' : 'Only hints you opened yourself will be synced.');
+});
+
+chrome.storage.local.get('settings').then(({ settings = {} }) => { $('freeHints').checked = settings.freeHints !== false; });
+
 render();

@@ -93,7 +93,7 @@ function hintsSection(item) {
   const hints = item.hints || [];
   if (!hints.length) return [];
   return [
-    '## Hints opened on Scaler',
+    '## Hints',
     '',
     ...hints.flatMap(h => [
       `### ${h.title}`,

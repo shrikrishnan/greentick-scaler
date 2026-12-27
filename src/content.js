@@ -76,16 +76,32 @@
     return { language: cs.language_names?.[id] || language, code: htmlToCode(sols[id]) };
   }
 
-  // Only hints already opened on Scaler are read, so syncing never unlocks a hint or costs points.
-  async function openedHints(testId, problemId, detail, sub) {
-    const opened = (detail.hints?.hints || []).filter(h => h.accessed);
+  const HINT_KEYS = {
+    'hint 1': 'hint_one', 'hint 2': 'hint_two', 'hint 3': 'hint_three',
+    'solution approach': 'solution_approach', 'video explanation': 'video_hint', 'complete solution': 'complete_approach',
+  };
+
+  // Free = Scaler's current deduction for this hint type is 0 (hints_description). Complete Solution is never opened by us.
+  function isFree(h, hints) {
+    if (h.id === hints?.complete_solution?.id || /complete solution/i.test(h.title)) return false;
+    const key = HINT_KEYS[String(h.title).toLowerCase().trim()];
+    return h.score_reduction === 0 || (key != null && hints?.hints_description?.[key] === 0);
+  }
+
+  // Reads hints you already opened, plus free ones if enabled in settings (that marks them "Seen" on Scaler).
+  async function readHints(testId, problemId, detail, sub, problemUrl) {
+    const { settings = {} } = await chrome.storage.local.get('settings');
+    const freeHints = settings.freeHints !== false;
+    const wanted = (detail.hints?.hints || []).filter(h => h.accessed || (freeHints && isFree(h, detail.hints)));
     const out = [];
-    for (const h of opened) {
+    for (const h of wanted) {
       try {
         const a = (await getJson(`/api/v2/tests/${testId}/problems/${problemId}/hints/${h.id}`)).data.attributes;
+        const html = String(a.markdown_content || '');
         out.push({
           title: a.title || h.title,
-          markdown: htmlToMarkdown(a.markdown_content),
+          // Video URLs are pre-signed and expire after a few days.
+          markdown: /X-Amz-Signature/i.test(html) ? `[Watch the video explanation on Scaler](${problemUrl}/hints)` : htmlToMarkdown(html),
           solution: a.complete_solution ? pickSolution(a.complete_solution, sub.programming_language_id, sub.programming_language) : null,
         });
       } catch { /* hint not readable: skip */ }
@@ -101,7 +117,8 @@
     const [meta, list, detail] = await Promise.all([classMeta(classId), testProblems(testId), problemDetail(testId, problemId)]);
     const row = list.find(x => x.problem_id === problemId) || {};
     const kind = kindOf(meta, testId);
-    const hints = await openedHints(testId, problemId, detail, sub);
+    const url = `https://www.scaler.com/academy/mentee-dashboard/class/${classId}/${kind}/problems/${problemId}`;
+    const hints = await readHints(testId, problemId, detail, sub, url);
     return {
       key: `${testId}-${problemId}`,
       testId,
@@ -136,7 +153,7 @@
         runtime: runtimeOf(s),
         memory: memoryOf(s),
       })),
-      url: `https://www.scaler.com/academy/mentee-dashboard/class/${classId}/${kind}/problems/${problemId}`,
+      url,
     };
   }
 
