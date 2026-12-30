@@ -7,6 +7,7 @@
   globalThis.__scalerHubAlive = alive;
 
   const CODE_JUDGES = new Set(['code', 'code_no_template', 'sql']);
+  const SYNC_JUDGES = new Set([...CODE_JUDGES, 'objective', 'maxwell']);
   const PENDING = new Set(['not_running', 'running', 'queued', 'in_queue', 'pending', 'processing', 'judging', 'evaluating']);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -116,6 +117,39 @@
     return out;
   }
 
+  // MCQ: options come with the problem, the submission holds the chosen ones ("[\"601\"]").
+  function mcqOf(meta, sub) {
+    let chosen;
+    try { chosen = JSON.parse(sub.submission_content); } catch { chosen = [sub.submission_content]; }
+    const list = v => (Array.isArray(v) ? v : [v]).filter(x => x != null).map(x => htmlToMarkdown(String(x)).trim() || String(x));
+    return { options: list(meta?.answer || []).slice(0, 50), chosen: list(chosen).slice(0, 50), multiple: Boolean(meta?.multiple_answer) };
+  }
+
+  // Only https, never credentials in the URL.
+  function safeUrl(u) {
+    try {
+      const url = new URL(String(u || '').trim());
+      if (url.protocol !== 'https:') return '';
+      url.username = '';
+      url.password = '';
+      return url.toString();
+    } catch {
+      return '';
+    }
+  }
+
+  // Maxwell: the submission is a small YAML note about the commit in the project's own repository.
+  function projectOf(sub) {
+    const text = String(sub.submission_content || '');
+    const field = name => (new RegExp(`^:${name}:\\s*(.*)$`, 'm').exec(text) || [])[1]?.trim() || '';
+    const message = (/^:message:\s*'([\s\S]*?)'\s*$/m.exec(text) || /^:message:\s*(.*)$/m.exec(text) || [])[1] || '';
+    return {
+      repoUrl: safeUrl(field('repo_url')),
+      commit: /^[0-9a-f]{7,40}$/i.test(field('commit_hash')) ? field('commit_hash') : '',
+      message: message.replace(/''/g, "'").trim().split('\n')[0].slice(0, 200),
+    };
+  }
+
   // `subs` = all submissions of the problem; the newest accepted one is the main solution.
   async function buildItem({ classId, testId, problemId, subs }) {
     const accepted = acceptedOf(subs).slice(0, MAX_ACCEPTED);
@@ -126,6 +160,10 @@
     const kind = kindOf(meta, testId);
     const url = `https://www.scaler.com/academy/mentee-dashboard/class/${classId}/${kind}/problems/${problemId}`;
     const hints = await readHints(testId, problemId, detail, sub, url);
+    const judge = row.judge_type || detail.meta?.judge_type || '';
+    const mcq = judge === 'objective' ? mcqOf(detail.meta, sub) : null;
+    const project = judge === 'maxwell' ? projectOf(sub) : null;
+    const special = mcq || project;
     return {
       key: `${testId}-${problemId}`,
       testId,
@@ -139,20 +177,22 @@
       slug: row.slug || detail.slug || '',
       topic: row.topic_name || '',
       difficulty: row.difficulty_level || detail.meta?.difficulty_level || '',
-      judge: row.judge_type || detail.meta?.judge_type || '',
+      judge,
       maxScore: row.total_score ?? detail.meta?.max_score ?? null,
       statement: htmlToMarkdown(detail.meta?.article?.content) || detail.meta?.markdown_content || '',
       hints,
-      language: sub.programming_language || '',
-      code: sub.submission_content || '',
+      mcq,
+      project,
+      language: mcq ? 'Multiple choice' : project ? 'Project' : sub.programming_language || '',
+      code: mcq ? mcq.chosen.join('\n') : project ? [project.repoUrl, project.commit].join('\n') : sub.submission_content || '',
       acceptedAt: sub.created_at,
-      runtime: runtimeOf(sub),
-      memory: memoryOf(sub),
+      runtime: special ? null : runtimeOf(sub),
+      memory: special ? null : memoryOf(sub),
       score: sub.score ?? null,
       submissionId: sub.id,
       attempts: subs.length,
       acceptedCount: acceptedOf(subs).length,
-      accepted: accepted.reverse().map(s => ({
+      accepted: special ? [] : accepted.reverse().map(s => ({
         id: s.id,
         language: s.programming_language || '',
         code: s.submission_content,
@@ -266,7 +306,7 @@
       const { keys = [] } = await send({ type: 'synced-keys' });
       const have = new Set(keys);
       const data = await problemsData();
-      const todo = Object.values(data.problems).filter(p => p.status === 'solved' && CODE_JUDGES.has(p.judge));
+      const todo = Object.values(data.problems).filter(p => p.status === 'solved' && SYNC_JUDGES.has(p.judge));
       state.total = todo.length;
       await report();
       let batch = [];

@@ -16,12 +16,19 @@ async function sha256(text) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+const shortText = (v, max = 10_000) => typeof v === 'string' && v.length <= max;
+const validMcq = m => m == null || (Array.isArray(m.options) && m.options.length <= 50 && m.options.every(o => shortText(o))
+  && Array.isArray(m.chosen) && m.chosen.length <= 50 && m.chosen.every(o => shortText(o)));
+const validProject = p => p == null || (shortText(p.repoUrl, 500) && (p.repoUrl === '' || p.repoUrl.startsWith('https://'))
+  && shortText(p.commit, 40) && shortText(p.message, 200));
+
 function validItem(i) {
   const accepted = i?.accepted ?? [];
   const hints = i?.hints ?? [];
   return i && typeof i.key === 'string' && /^\d+-\d+$/.test(i.key)
     && typeof i.code === 'string' && i.code.length > 0 && i.code.length <= MAX_CODE
     && typeof i.title === 'string'
+    && validMcq(i.mcq) && validProject(i.project)
     && Array.isArray(accepted) && accepted.length <= 10
     && accepted.every(a => typeof a?.code === 'string' && a.code.length <= MAX_CODE)
     && Array.isArray(hints) && hints.length <= 10

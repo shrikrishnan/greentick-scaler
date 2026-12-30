@@ -134,6 +134,26 @@ test('commitMessage', () => {
   assert.match(two, /\nSynced: 30 Dec 2026, 04:32 UTC$/);
 });
 
+test('MCQ answers and Maxwell projects get a README only', () => {
+  const mcq = {
+    ...item, judge: 'objective', language: 'Multiple choice', code: '601', runtime: null, memory: null, accepted: [],
+    mcq: { options: ['201', '401', '601', '801'], chosen: ['601'], multiple: false },
+  };
+  assert.deepEqual(solutionFiles(mcq).map(f => f.path.split('/').pop()), ['README.md']);
+  const md = problemReadme(mcq);
+  assert.match(md, /## Your answer\n\n- \[ \] 201\n- \[ \] 401\n- \[x\] 601\n- \[ \] 801\n/);
+  assert.match(md, /\| Language \| Multiple choice \|/);
+
+  const project = {
+    ...item, judge: 'maxwell', language: 'Project', code: 'x', runtime: null, memory: null, accepted: [],
+    project: { repoUrl: 'https://gitea.scaler.com/me-org/threads', commit: 'fe3fd0b3f520a0f854d0fc17c4968459119ce480', message: 'Solution2' },
+  };
+  assert.deepEqual(solutionFiles(project).map(f => f.path.split('/').pop()), ['README.md']);
+  const pmd = problemReadme(project);
+  assert.match(pmd, /Repository: https:\/\/gitea\.scaler\.com\/me-org\/threads/);
+  assert.match(pmd, /Accepted commit: `fe3fd0b` — Solution2/);
+});
+
 test('difficulty and topic are readable in the READMEs', () => {
   assert.equal(difficultyLabel('very_easy'), 'Very easy');
   assert.equal(difficultyLabel(''), '');

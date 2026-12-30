@@ -70,7 +70,7 @@ export function formatTime(iso, timeZone) {
 // With more than one accepted submission, each one is also kept under submissions/ (oldest = 01).
 export function acceptedFiles(item) {
   const list = item.accepted || [];
-  if (list.length < 2) return [];
+  if (list.length < 2 || item.mcq || item.project) return [];
   return list.map((s, i) => ({
     name: `submissions/${String(i + 1).padStart(2, '0')}-${day(s.acceptedAt) || 'unknown'}.${languageExt(s.language, item.judge)}`,
     content: normalizeCode(s.code),
@@ -136,6 +136,35 @@ function hintsSection(item) {
   ];
 }
 
+// Task-list checkboxes: GitHub shows the chosen option(s) ticked.
+function answerSection(item) {
+  const m = item.mcq;
+  if (!m) return [];
+  const chosen = new Set(m.chosen);
+  const options = m.options.length ? m.options : m.chosen;
+  return [
+    m.chosen.length > 1 ? '## Your answers' : '## Your answer',
+    '',
+    ...options.map(o => `- [${chosen.has(o) ? 'x' : ' '}] ${String(o).replace(/\n+/g, ' ')}`),
+    '',
+  ];
+}
+
+function projectSection(item) {
+  const p = item.project;
+  if (!p) return [];
+  const commit = p.commit ? `\`${p.commit.slice(0, 7)}\`${p.message ? ` — ${p.message}` : ''}` : '';
+  return [
+    '## Your project',
+    '',
+    p.repoUrl ? `Repository: ${p.repoUrl}` : 'Repository: not available',
+    ...(commit ? ['', `Accepted commit: ${commit}`] : []),
+    '',
+    '_The code lives in your project repository on Scaler; it is not copied here._',
+    '',
+  ];
+}
+
 export function problemReadme(item) {
   const rows = [
     ['Module', item.module],
@@ -163,12 +192,15 @@ export function problemReadme(item) {
     '',
     item.statement ? String(item.statement).replace(/\r\n?/g, '\n').trim() : '_Statement not available._',
     '',
+    ...answerSection(item),
+    ...projectSection(item),
     ...hintsSection(item),
   ].join('\n');
 }
 
 export function solutionFiles(item) {
   const dir = problemDir(item);
+  if (item.mcq || item.project) return [{ path: `${dir}/README.md`, content: problemReadme(item) }];
   return [
     { path: `${dir}/Solution.${languageExt(item.language, item.judge)}`, content: normalizeCode(item.code) },
     ...acceptedFiles(item).map(f => ({ path: `${dir}/${f.name}`, content: f.content })),
