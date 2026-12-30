@@ -4,6 +4,8 @@ A browser extension (Chrome / Edge, Manifest V3) that pushes your **accepted Sca
 
 GreenTick is a personal project. It is not made by or affiliated with Scaler.
 
+**Website:** <https://greentick.shrikrishnan.me> · **Download:** [latest release](https://github.com/shrikrishnan/greentick-scaler/releases/latest) · Also available for [takeUforward](https://github.com/shrikrishnan/greentick-tuf).
+
 ## What it does
 
 - **Live sync:** when you click **Submit** and the verdict is *Correct Answer*, the solution is committed to your repo automatically.
