@@ -1,6 +1,8 @@
 // Isolated-world content script: talks to Scaler's API (same origin, your session) and hands
 // accepted solutions to the service worker. Code is always re-read from the server, never from page messages.
 (() => {
+  // A copy left in the page after the extension was reloaded has no runtime; the new copy takes over.
+  if (!globalThis.chrome?.runtime?.id) return;
   // The service worker re-injects this file after an update; skip if a live copy already runs here.
   if (globalThis.__scalerHubAlive?.()) return;
   const alive = () => Boolean(globalThis.chrome?.runtime?.id) && globalThis.__scalerHubAlive === alive;
@@ -362,7 +364,7 @@
     if (b?.state === 'running' && Date.now() - (b.at || 0) > STALE_AFTER) backfill();
   }
 
-  chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  chrome.runtime.onMessage?.addListener((msg, _sender, reply) => {
     if (msg?.type === 'synced') {
       toast(`GreenTick: "${msg.title}" pushed to GitHub`);
     } else if (msg?.type === 'sync-error') {
