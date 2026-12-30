@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GreenTick for Scaler",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Sync your accepted Scaler Academy solutions to a GitHub repository.",
   "homepage_url": "https://github.com/shrikrishnan/greentick-scaler",
   "icons": {
