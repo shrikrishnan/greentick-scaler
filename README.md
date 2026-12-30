@@ -1,12 +1,12 @@
 # ScalerHub
 
-A browser extension (Chrome / Edge, Manifest V3) that pushes your **accepted Scaler Academy solutions** to a GitHub repository, like [LeetHub](https://github.com/QasimWani/LeetHub) does for LeetCode.
+A browser extension (Chrome / Edge, Manifest V3) that pushes your **accepted Scaler Academy solutions** to a GitHub repository.
 
 ## What it does
 
 - **Live sync:** when you click **Submit** and the verdict is *Correct Answer*, the solution is committed to your repo automatically.
 - **Backfill:** one click syncs every coding problem you have already solved (assignments and additional problems).
-- **One commit per solution** (Git Data API). LeetHub makes one commit per file.
+- **One commit per solution** (Git Data API), with all of its files in that single commit.
 - **No duplicate commits:** a solution is pushed again only when its code changed.
 - **Offline queue:** if GitHub is unreachable, the extension keeps the solution and retries every 5 minutes.
 - **Auto index:** the root `README.md` lists all problems by module and day, with difficulty and language stats. `index.json` holds the same data as JSON.
