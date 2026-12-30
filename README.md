@@ -1,6 +1,8 @@
-# ScalerHub
+# GreenTick for Scaler
 
 A browser extension (Chrome / Edge, Manifest V3) that pushes your **accepted Scaler Academy solutions** to a GitHub repository.
+
+GreenTick is a personal project. It is not made by or affiliated with Scaler.
 
 ## What it does
 

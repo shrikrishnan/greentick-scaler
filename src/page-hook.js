@@ -11,7 +11,7 @@
     if (req.submission_type !== 'submit') return;
     try { res = JSON.parse(responseText); } catch { /* not JSON */ }
     window.postMessage({
-      source: 'scalerhub',
+      source: 'greentick',
       type: 'submit',
       testId: Number(m[1]),
       problemId: Number(m[2]),

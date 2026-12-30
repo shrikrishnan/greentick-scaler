@@ -1,5 +1,5 @@
 {
-  "name": "scaler-hub",
+  "name": "greentick-scaler",
   "version": "0.1.0",
   "private": true,
   "description": "Browser extension that syncs accepted Scaler Academy solutions to GitHub.",

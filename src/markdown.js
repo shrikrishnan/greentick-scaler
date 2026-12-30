@@ -1,5 +1,5 @@
 // HTML (as Scaler renders statements and hints) -> GitHub Markdown. Runs in the content script (needs DOMParser).
-globalThis.ScalerHubMarkdown = (() => {
+globalThis.GreenTickMarkdown = (() => {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'BUTTON', 'svg']);
 
   function fence(code, lang = '') {

@@ -61,7 +61,7 @@ async function enqueue(items, tabId) {
 
 async function config() {
   const { config: c } = await get('config');
-  if (!c?.token || !c?.owner || !c?.repo) throw new Error('Set your GitHub token and repository in ScalerHub options.');
+  if (!c?.token || !c?.owner || !c?.repo) throw new Error('Sign in with GitHub and choose a repository in GreenTick settings.');
   return new GitHub(c);
 }
 

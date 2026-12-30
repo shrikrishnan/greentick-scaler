@@ -241,7 +241,7 @@ export function rootReadme(index, projectUrl) {
   const lines = [
     '# Scaler Academy solutions',
     '',
-    `Accepted solutions synced by ${projectUrl ? `[ScalerHub](${projectUrl})` : 'ScalerHub'}. **${entries.length} problems.**`,
+    `Accepted solutions synced by ${projectUrl ? `[GreenTick for Scaler](${projectUrl})` : 'GreenTick for Scaler'}. **${entries.length} problems.**`,
     '',
     `Topics: ${countBy(entries, 'topic').map(([k, n]) => `${k} ${n}`).join(' · ')}  `,
     `Difficulty: ${countBy(entries.map(e => ({ d: difficultyLabel(e.difficulty) })), 'd').map(([k, n]) => `${k} ${n}`).join(' · ')}  `,

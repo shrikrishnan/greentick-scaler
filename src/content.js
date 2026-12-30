@@ -65,7 +65,7 @@
   }
 
   const MAX_ACCEPTED = 10;
-  const { htmlToMarkdown, htmlToCode } = globalThis.ScalerHubMarkdown;
+  const { htmlToMarkdown, htmlToCode } = globalThis.GreenTickMarkdown;
   const runtimeOf = s => (s.time != null ? `${s.time} ${s.time_unit || 'ms'}` : null);
   const memoryOf = s => (s.memory != null ? `${s.memory} ${s.memory_unit || 'KB'}` : null);
   const acceptedOf = subs => subs
@@ -243,12 +243,12 @@
         const classId = await resolveClass(testId, problemId);
         const item = await buildItem({ classId, testId, problemId, subs });
         const r = await send({ type: 'enqueue', items: [item] });
-        if (!r?.ok) toast(`ScalerHub: ${r?.error || 'not synced'}`, false);
-        else if (r.queued) toast('ScalerHub: accepted, syncing to GitHub…');
+        if (!r?.ok) toast(`GreenTick: ${r?.error || 'not synced'}`, false);
+        else if (r.queued) toast('GreenTick: accepted, syncing to GitHub…');
         return;
       }
     } catch (e) {
-      if (!(e instanceof Stale)) toast(`ScalerHub: ${e.message}`, false);
+      if (!(e instanceof Stale)) toast(`GreenTick: ${e.message}`, false);
     } finally {
       watching.delete(key);
     }
@@ -257,7 +257,7 @@
   window.addEventListener('message', e => {
     if (e.source !== window || e.origin !== location.origin || !alive()) return;
     const d = e.data;
-    if (d?.source !== 'scalerhub' || d.type !== 'submit') return;
+    if (d?.source !== 'greentick' || d.type !== 'submit') return;
     if (!Number.isInteger(d.testId) || !Number.isInteger(d.problemId)) return;
     watchSubmission(d);
   });
@@ -364,9 +364,9 @@
 
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg?.type === 'synced') {
-      toast(`ScalerHub: "${msg.title}" pushed to GitHub`);
+      toast(`GreenTick: "${msg.title}" pushed to GitHub`);
     } else if (msg?.type === 'sync-error') {
-      toast(`ScalerHub: ${msg.error}`, false);
+      toast(`GreenTick: ${msg.error}`, false);
     } else if (msg?.type === 'sync-current') {
       syncCurrent().then(r => reply({ ok: true, ...r }), e => reply({ ok: false, error: e.message }));
       return true;

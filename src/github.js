@@ -1,9 +1,9 @@
 const API = 'https://api.github.com';
 
 const HINTS = {
-  401: 'Your GitHub sign-in expired or the token is invalid. Sign in again in ScalerHub settings.',
+  401: 'Your GitHub sign-in expired or the token is invalid. Sign in again in GreenTick settings.',
   403: 'GitHub refused access. The token needs Contents: Read and write on this repository, or the hourly limit was reached; try again later.',
-  404: 'Repository not found, or the token cannot see it. Check the owner and repository name in ScalerHub settings.',
+  404: 'Repository not found, or the token cannot see it. Check the owner and repository name in GreenTick settings.',
 };
 
 export class GitHub {
@@ -78,7 +78,7 @@ export class GitHub {
       name: this.repo,
       private: isPrivate,
       auto_init: true,
-      description: 'My accepted Scaler Academy solutions, synced by ScalerHub',
+      description: 'My accepted Scaler Academy solutions, synced by GreenTick for Scaler',
     });
     return { fullName: repo.full_name, private: repo.private, defaultBranch: repo.default_branch, url: repo.html_url, created: true };
   }
