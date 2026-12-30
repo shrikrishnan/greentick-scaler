@@ -4,7 +4,7 @@ import { commitMessage, indexEntry, rootReadme, solutionFiles } from './paths.js
 const BATCH = 25;
 const MAX_CODE = 200_000;
 // Bump when the files written per problem change, so a backfill rewrites older problems once.
-const FORMAT = 5;
+const FORMAT = 6;
 let flushing = null;
 let remoteIndexMerged = false;
 
@@ -88,7 +88,8 @@ async function flushOnce() {
     const files = items.flatMap(solutionFiles);
     files.push({ path: 'README.md', content: rootReadme(nextIndex, chrome.runtime.getManifest().homepage_url) });
     files.push({ path: 'index.json', content: `${JSON.stringify(nextIndex, null, 2)}\n` });
-    await gh.commitFiles(files, commitMessage(items));
+    const updated = new Set(items.filter(i => synced[i.key]).map(i => i.key));
+    await gh.commitFiles(files, commitMessage(items, { updated }), { authorDate: items.length === 1 ? items[0].acceptedAt : undefined });
 
     const now = new Date().toISOString();
     for (const b of batch) synced[b.item.key] = { hash: b.hash, dir: nextIndex[b.item.key].dir, at: now, v: b.item.accepted ? FORMAT : 1 };

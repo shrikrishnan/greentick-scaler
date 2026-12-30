@@ -31,12 +31,18 @@
   const problemsData = () => once('problems-data', () => getJson('/academy/mentee/problems-data'));
   const problemDetail = (t, p) => getJson(`/api/v2/tests/${t}/problems/${p}/`);
 
+  // Scaler pages submissions (meta.total = page count); older accepted ones can sit past page 1.
   async function submissions(t, p) {
+    const all = [];
     try {
-      const r = await getJson(`/api/v2/tests/${t}/problems/${p}/user_submissions?page=1&per_page=100`);
-      return r.data.map(d => d.attributes);
+      for (let page = 1; page <= 20; page++) {
+        const r = await getJson(`/api/v2/tests/${t}/problems/${p}/user_submissions?page=${page}&per_page=100`);
+        all.push(...r.data.map(d => d.attributes));
+        if (!r.data.length || page >= (r.meta?.total ?? 1)) break;
+      }
+      return all;
     } catch (e) {
-      if (e.status === 400) return [];
+      if (e.status === 400) return all;
       throw e;
     }
   }
@@ -168,13 +174,15 @@
 
   function toast(text, ok = true) {
     const el = document.createElement('div');
-    el.textContent = text;
+    el.setAttribute('role', ok ? 'status' : 'alert');
     Object.assign(el.style, {
       position: 'fixed', right: '20px', bottom: '20px', zIndex: 2147483647, padding: '10px 14px',
       borderRadius: '8px', font: '13px/1.4 system-ui, sans-serif', color: '#fff',
       background: ok ? '#1f883d' : '#cf222e', boxShadow: '0 4px 14px rgba(0,0,0,.25)',
     });
     (document.body || document.documentElement).appendChild(el);
+    // Text after insertion so screen readers announce the live region.
+    requestAnimationFrame(() => { el.textContent = text; });
     setTimeout(() => el.remove(), 5000);
   }
 
@@ -196,7 +204,7 @@
         const item = await buildItem({ classId, testId, problemId, subs });
         const r = await send({ type: 'enqueue', items: [item] });
         if (!r?.ok) toast(`ScalerHub: ${r?.error || 'not synced'}`, false);
-        else if (r.queued) toast('ScalerHub: accepted, syncing to GitHub...');
+        else if (r.queued) toast('ScalerHub: accepted, syncing to GitHub…');
         return;
       }
     } catch (e) {

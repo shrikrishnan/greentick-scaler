@@ -54,6 +54,19 @@ const cell = v => String(v ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const kindLabel = kind => (kind === 'homework' ? 'Additional problem' : 'Assignment');
 const day = iso => (iso ? String(iso).slice(0, 10) : '');
 
+// Scaler sends very_easy, easy, medium, hard, very_hard.
+export function difficultyLabel(d) {
+  const text = String(d ?? '').replace(/_/g, ' ').trim();
+  return text ? text[0].toUpperCase() + text.slice(1) : '';
+}
+
+export function formatTime(iso, timeZone) {
+  if (!iso) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone, timeZoneName: 'short',
+  }).format(new Date(iso));
+}
+
 // With more than one accepted submission, each one is also kept under submissions/ (oldest = 01).
 export function acceptedFiles(item) {
   const list = item.accepted || [];
@@ -129,7 +142,7 @@ export function problemReadme(item) {
     ['Class', item.day != null ? `Day ${item.day} · ${item.classTitle}` : item.classTitle],
     ['Type', kindLabel(item.kind)],
     ['Topic', item.topic],
-    ['Difficulty', item.difficulty],
+    ['Difficulty', difficultyLabel(item.difficulty)],
     ['Language', item.language],
     ['Runtime', [item.runtime, item.memory].filter(Boolean).join(' · ')],
     ['Score', item.score != null ? `${item.score}${item.maxScore != null ? ` / ${item.maxScore}` : ''}` : ''],
@@ -198,24 +211,48 @@ export function rootReadme(index, projectUrl) {
     '',
     `Accepted solutions synced by ${projectUrl ? `[ScalerHub](${projectUrl})` : 'ScalerHub'}. **${entries.length} problems.**`,
     '',
-    `Difficulty: ${countBy(entries, 'difficulty').map(([k, n]) => `${k} ${n}`).join(' · ')}  `,
+    `Topics: ${countBy(entries, 'topic').map(([k, n]) => `${k} ${n}`).join(' · ')}  `,
+    `Difficulty: ${countBy(entries.map(e => ({ d: difficultyLabel(e.difficulty) })), 'd').map(([k, n]) => `${k} ${n}`).join(' · ')}  `,
     `Languages: ${countBy(entries, 'language').map(([k, n]) => `${k} ${n}`).join(' · ')}`,
     '',
   ];
   entries.forEach((e, i) => {
     if (i === 0 || entries[i - 1].module !== e.module) {
-      lines.push(`## ${e.module || 'Other'}`, '', '| Day | Class | Problem | Type | Difficulty | Language |', '|---|---|---|---|---|---|');
+      lines.push(`## ${e.module || 'Other'}`, '', '| Day | Class | Problem | Topic | Difficulty | Type | Language |', '|---|---|---|---|---|---|---|');
     }
-    lines.push(`| ${cell(e.day)} | ${cell(e.classTitle)} | [${cell(e.title)}](${encodeURI(e.dir)}/)${e.acceptedCount > 1 ? ` (${e.acceptedCount}×)` : ''} | ${kindLabel(e.kind)} | ${cell(e.difficulty)} | ${cell(e.language)} |`);
+    lines.push(`| ${cell(e.day)} | ${cell(e.classTitle)} | [${cell(e.title)}](${encodeURI(e.dir)}/)${e.acceptedCount > 1 ? ` (${e.acceptedCount}×)` : ''} | ${cell(e.topic)} | ${cell(difficultyLabel(e.difficulty))} | ${kindLabel(e.kind)} | ${cell(e.language)} |`);
     if (i === entries.length - 1 || entries[i + 1].module !== e.module) lines.push('');
   });
   return lines.join('\n');
 }
 
-export function commitMessage(items) {
+// Subject line + body with topic, difficulty, when it was accepted on Scaler and when it was synced.
+export function commitMessage(items, { updated = new Set(), now = new Date().toISOString(), timeZone } = {}) {
+  const at = iso => formatTime(iso, timeZone);
+  const tags = i => [i.topic, difficultyLabel(i.difficulty)].filter(Boolean).join(', ');
   if (items.length === 1) {
     const i = items[0];
-    return `Accepted: ${i.title} (${[i.language, i.runtime].filter(Boolean).join(', ')})`;
+    const verb = updated.has(i.key) ? 'Update' : 'Add';
+    return [
+      `${verb} ${i.title}${tags(i) ? ` (${tags(i)})` : ''}`,
+      '',
+      ...[
+        ['Topic', i.topic],
+        ['Difficulty', difficultyLabel(i.difficulty)],
+        ['Class', [i.day != null ? `Day ${i.day} · ${i.classTitle}` : i.classTitle, i.module].filter(Boolean).join(' — ')],
+        ['Type', kindLabel(i.kind)],
+        ['Language', [i.language, i.runtime, i.memory].filter(Boolean).join(' · ')],
+        ['Accepted on Scaler', at(i.acceptedAt)],
+        ['Synced', at(now)],
+        ['Problem', i.url],
+      ].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`),
+    ].join('\n');
   }
-  return `Sync ${items.length} accepted solutions`;
+  return [
+    `Sync ${items.length} accepted solutions`,
+    '',
+    ...items.map(i => `- ${i.title}${tags(i) ? ` · ${tags(i)}` : ''}${i.acceptedAt ? ` · accepted ${at(i.acceptedAt)}` : ''}`),
+    '',
+    `Synced: ${at(now)}`,
+  ].join('\n');
 }

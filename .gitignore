@@ -3,3 +3,8 @@ node_modules/
 *.crx
 *.pem
 .DS_Store
+
+# AI agent skills installed locally (listed in skills-lock.json)
+.agents/
+.claude/
+.taste-skill/

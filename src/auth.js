@@ -9,7 +9,7 @@ async function post(url, params) {
     headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(params),
   });
-  if (!r.ok) throw new Error(`GitHub sign-in failed (${r.status})`);
+  if (!r.ok) throw new Error(`Could not start GitHub sign-in (${r.status}). Try again in a minute.`);
   return r.json();
 }
 

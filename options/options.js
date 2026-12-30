@@ -7,9 +7,22 @@ const NAME = /^[A-Za-z0-9_.-]+$/;
 const BRANCH = /^[A-Za-z0-9_./-]+$/;
 let device = null;
 let abort = null;
+let editingRepo = false;
+const INTRO = 'Saves your accepted Scaler Academy solutions to a GitHub repository.';
 
 const load = async () => (await chrome.storage.local.get('config')).config || {};
 const say = text => { $('result').textContent = text; };
+
+async function busy(button, task) {
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  try {
+    return await task();
+  } finally {
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  }
+}
 
 // A different repository starts with an empty sync history.
 async function save(config) {
@@ -20,23 +33,33 @@ async function save(config) {
 }
 
 function connectedText(r) {
-  return `Connected to ${r.fullName} (${r.private ? 'private' : 'PUBLIC'}).`
-    + (r.private ? '' : ' Consider making it private: Scaler assignments are graded.');
+  return r.private ? '' : ' It is public: make it private on GitHub, because Scaler assignments are graded.';
 }
 
 async function render() {
   const c = await load();
   const oauth = c.auth === 'oauth' && c.token;
+  const hasRepo = Boolean(c.owner && c.repo);
   $('oauth').hidden = !GITHUB_CLIENT_ID;
   $('signedOut').hidden = Boolean(oauth);
   $('signedIn').hidden = !oauth;
   $('repoSection').hidden = !oauth;
   $('login').textContent = c.login ? `@${c.login}` : '';
+  if (c.login) $('avatar').src = `https://github.com/${encodeURIComponent(c.login)}.png?size=80`;
   if (GITHUB_CLIENT_ID) $('revoke').href = `https://github.com/settings/connections/applications/${GITHUB_CLIENT_ID}`;
   if (c.repo) $('repoName').value = c.repo;
-  $('status').textContent = c.token && c.owner && c.repo
-    ? `Syncing to ${c.owner}/${c.repo} (${c.branch || 'main'}).`
-    : 'Not connected.';
+  $('repoView').hidden = !hasRepo || editingRepo;
+  $('repoForm').hidden = hasRepo && !editingRepo;
+  $('cancelRepo').hidden = !hasRepo;
+  if (hasRepo) {
+    $('repoLink').href = `https://github.com/${c.owner}/${c.repo}`;
+    $('repoLink').textContent = `${c.owner}/${c.repo}`;
+    const visibility = c.private === true ? 'Private' : c.private === false ? 'Public' : '';
+    $('repoMeta').textContent = [visibility, `branch ${c.branch || 'main'}`].filter(Boolean).join(' · ');
+  }
+  $('status').textContent = c.auth === 'pat' && c.token && hasRepo
+    ? `Using a personal access token for ${c.owner}/${c.repo} (${c.branch || 'main'}).`
+    : INTRO;
   if (c.auth !== 'oauth' && c.token) {
     $('token').value = c.token;
     $('owner').value = c.owner || '';
@@ -46,11 +69,24 @@ async function render() {
   $('advanced').open = !GITHUB_CLIENT_ID || (c.auth !== 'oauth' && Boolean(c.token));
 }
 
+$('changeRepo').addEventListener('click', async () => {
+  editingRepo = true;
+  await render();
+  $('repoName').focus();
+});
+
+$('cancelRepo').addEventListener('click', async () => {
+  editingRepo = false;
+  await render();
+  $('changeRepo').focus();
+});
+
 $('signIn').addEventListener('click', async () => {
   say('');
   try {
     device = await startDeviceFlow(GITHUB_CLIENT_ID, GITHUB_SCOPE);
     $('userCode').textContent = device.user_code;
+    $('deviceHint').textContent = 'Waiting for you to approve on GitHub…';
     $('device').hidden = false;
     $('signIn').hidden = true;
     abort = new AbortController();
@@ -72,13 +108,27 @@ $('signIn').addEventListener('click', async () => {
 
 $('openGitHub').addEventListener('click', async () => {
   if (!device) return;
-  await navigator.clipboard.writeText(device.user_code).catch(() => {});
+  let copied = true;
+  try {
+    await navigator.clipboard.writeText(device.user_code);
+  } catch {
+    copied = false;
+  }
+  $('deviceHint').textContent = copied
+    ? 'Code copied. Paste it on GitHub and approve; this page updates by itself.'
+    : 'Could not copy. Type the code on GitHub and approve; this page updates by itself.';
   chrome.tabs.create({ url: device.verification_uri });
 });
 
 $('cancel').addEventListener('click', () => abort?.abort());
 
-$('signOut').addEventListener('click', async () => {
+$('signOut').addEventListener('click', () => {
+  $('signOutDialog').returnValue = '';
+  $('signOutDialog').showModal();
+});
+
+$('signOutDialog').addEventListener('close', async () => {
+  if ($('signOutDialog').returnValue !== 'confirm') return;
   await chrome.storage.local.remove('config');
   say('Signed out. To remove the app completely, also revoke it on GitHub.');
   render();
@@ -89,15 +139,18 @@ $('repoForm').addEventListener('submit', async e => {
   const c = await load();
   const repo = $('repoName').value.trim();
   if (!NAME.test(repo)) return say('The repository name contains invalid characters.');
-  say('Checking repository...');
-  try {
-    const gh = new GitHub({ token: c.token, owner: c.login, repo });
-    const r = await gh.ensureRepo({ isPrivate: $('private').checked });
-    await save({ ...c, owner: c.login, repo, branch: r.defaultBranch || 'main' });
-    say(`${r.created ? 'Created' : 'Using'} ${r.fullName}. ${connectedText(r)}`);
-  } catch (err) {
-    say(`Not saved: ${err.message}`);
-  }
+  say('Checking repository…');
+  await busy(e.submitter, async () => {
+    try {
+      const gh = new GitHub({ token: c.token, owner: c.login, repo });
+      const r = await gh.ensureRepo({ isPrivate: $('private').checked });
+      await save({ ...c, owner: c.login, repo, branch: r.defaultBranch || 'main', private: r.private });
+      editingRepo = false;
+      say(`${r.created ? 'Created' : 'Connected'} ${r.fullName}.${connectedText(r)}`);
+    } catch (err) {
+      say(`Not saved: ${err.message}`);
+    }
+  });
   render();
 });
 
@@ -113,14 +166,16 @@ $('patForm').addEventListener('submit', async e => {
   if (!NAME.test(next.owner) || !NAME.test(next.repo) || !BRANCH.test(next.branch) || next.branch.includes('..')) {
     return say('Owner, repository or branch contains invalid characters.');
   }
-  say('Testing...');
-  try {
-    const r = await new GitHub(next).checkAccess();
-    await save(next);
-    say(`Saved. ${connectedText(r)}`);
-  } catch (err) {
-    say(`Not saved: ${err.message}`);
-  }
+  say('Testing…');
+  await busy(e.submitter, async () => {
+    try {
+      const r = await new GitHub(next).checkAccess();
+      await save({ ...next, private: r.private });
+      say(`Token works. Syncing to ${r.fullName}.${connectedText(r)}`);
+    } catch (err) {
+      say(`Not saved: ${err.message}`);
+    }
+  });
   render();
 });
 
@@ -130,6 +185,22 @@ $('freeHints').addEventListener('change', async () => {
   say($('freeHints').checked ? 'Free hints will be synced.' : 'Only hints you opened yourself will be synced.');
 });
 
-chrome.storage.local.get('settings').then(({ settings = {} }) => { $('freeHints').checked = settings.freeHints !== false; });
-
 render();
+const { settings = {} } = await chrome.storage.local.get('settings');
+$('freeHints').checked = settings.freeHints !== false;
+
+const meta = document.querySelector('meta[name="color-scheme"]');
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const showSystem = () => { $('systemNow').textContent = `(currently ${systemDark.matches ? 'dark' : 'light'})`; };
+const showTheme = () => { document.querySelector(`input[name="theme"][value="${meta.content}"]`).checked = true; };
+systemDark.addEventListener('change', showSystem);
+addEventListener('storage', e => { if (e.key === 'color-scheme') showTheme(); });
+document.querySelectorAll('input[name="theme"]').forEach(input => input.addEventListener('change', () => {
+  meta.content = input.value;
+  try {
+    if (input.value === 'light dark') localStorage.removeItem('color-scheme');
+    else localStorage.setItem('color-scheme', input.value);
+  } catch {}
+}));
+showSystem();
+showTheme();

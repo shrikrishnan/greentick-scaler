@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { commitMessage, languageExt, normalizeCode, problemDir, problemReadme, rootReadme, slugify, solutionFiles, indexEntry } from '../src/paths.js';
+import { commitMessage, difficultyLabel, languageExt, normalizeCode, problemDir, problemReadme, rootReadme, slugify, solutionFiles, indexEntry } from '../src/paths.js';
 
 const item = {
   key: '204589-72',
@@ -121,6 +121,25 @@ test('opened hints and the reference solution go into the README', () => {
 });
 
 test('commitMessage', () => {
-  assert.equal(commitMessage([item]), 'Accepted: Palindrome Integer (Java 8 (array support), 519 ms)');
-  assert.equal(commitMessage([item, item]), 'Sync 2 accepted solutions');
+  const now = '2026-12-30T04:32:00.000Z';
+  const one = commitMessage([item], { now, timeZone: 'UTC' });
+  assert.equal(one.split('\n')[0], 'Add Palindrome Integer (Math, Easy)');
+  assert.match(one, /\nTopic: Math\nDifficulty: Easy\n/);
+  assert.match(one, /Class: Day 8 · Beginner : Loops 2 — Introduction to Programming \(Beginner\) 1/);
+  assert.match(one, /Language: Java 8 \(array support\) · 519 ms · 54516 KB/);
+  assert.match(one, /Accepted on Scaler: 2 Jun 2022, 00:14 UTC\nSynced: 30 Dec 2026, 04:32 UTC/);
+  assert.match(commitMessage([item], { updated: new Set([item.key]), now, timeZone: 'UTC' }), /^Update Palindrome Integer/);
+  const two = commitMessage([item, { ...item, title: 'Two', topic: 'Arrays', difficulty: 'very_hard' }], { now, timeZone: 'UTC' });
+  assert.match(two, /^Sync 2 accepted solutions\n\n- Palindrome Integer · Math, Easy · accepted 2 Jun 2022, 00:14 UTC\n- Two · Arrays, Very hard/);
+  assert.match(two, /\nSynced: 30 Dec 2026, 04:32 UTC$/);
+});
+
+test('difficulty and topic are readable in the READMEs', () => {
+  assert.equal(difficultyLabel('very_easy'), 'Very easy');
+  assert.equal(difficultyLabel(''), '');
+  assert.match(problemReadme(item), /\| Topic \| Math \|\n\| Difficulty \| Easy \|/);
+  const md = rootReadme({ a: indexEntry(item) });
+  assert.match(md, /Topics: Math 1/);
+  assert.match(md, /\| Day \| Class \| Problem \| Topic \| Difficulty \| Type \| Language \|/);
+  assert.match(md, /\| Math \| Easy \| Assignment \|/);
 });
